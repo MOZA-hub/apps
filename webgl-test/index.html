@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اختبار WebGL</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1117;color:#e6edf3;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+  #wrap{display:flex;flex-direction:column;height:100%}
+  #status{padding:14px 16px;font-size:20px;font-weight:700;text-align:center}
+  .ok{color:#3fb950}.bad{color:#f85149}.warn{color:#d29922}
+  #fps{padding:0 16px 8px;text-align:center;font-size:26px;font-weight:800;color:#58a6ff}
+  #meta{padding:0 16px 12px;font-size:12px;line-height:1.6;color:#8b949e;
+    text-align:center;word-break:break-word}
+  #cv{flex:1;display:block;width:100%;background:#000}
+  #err{padding:10px 16px;font-size:13px;color:#f85149;word-break:break-word}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="status" class="warn">… جاري الاختبار</div>
+  <div id="fps">FPS —</div>
+  <canvas id="cv"></canvas>
+  <div id="meta">—</div>
+  <div id="err"></div>
+</div>
+<script>
+(function(){
+  var cv = document.getElementById('cv');
+  var st = document.getElementById('status');
+  var fp = document.getElementById('fps');
+  var mt = document.getElementById('meta');
+  var er = document.getElementById('err');
+  var gl = null, why = '';
+  try {
+    gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
+  } catch(e){ why = 'exception: ' + e.message; }
+  if (!gl) {
+    st.textContent = 'WebGL NOT WORKING';
+    st.className = 'bad';
+    fp.textContent = 'FPS 0';
+    er.textContent = 'canvas.getContext("webgl") returned null' + (why ? ' — ' + why : ' — no WebGL context.');
+    mt.textContent = 'UA: ' + navigator.userAgent;
+    return;
+  }
+  var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  var renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  var vendor   = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)   : gl.getParameter(gl.VENDOR);
+  st.textContent = 'WebGL WORKING';
+  st.className = 'ok';
+  mt.innerHTML = 'Renderer: ' + renderer + '<br>Vendor: ' + vendor +
+                 '<br>Version: ' + gl.getParameter(gl.VERSION) +
+                 '<br>UA: ' + navigator.userAgent;
+
+  function sh(t, src){
+    var s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      er.textContent = 'shader: ' + gl.getShaderInfoLog(s); return null;
+    }
+    return s;
+  }
+  var vs = sh(gl.VERTEX_SHADER,
+    'attribute vec3 p;attribute vec3 n;uniform mat4 mvp;uniform mat3 nm;'+
+    'varying vec3 vn;void main(){vn=nm*n;gl_Position=mvp*vec4(p,1.0);}');
+  var fs = sh(gl.FRAGMENT_SHADER,
+    'precision mediump float;varying vec3 vn;'+
+    'void main(){vec3 L=normalize(vec3(0.4,0.8,0.6));'+
+    'float d=max(dot(normalize(vn),L),0.0);'+
+    'vec3 c=mix(vec3(0.12,0.14,0.2),vec3(0.35,0.95,0.55),d);'+
+    'gl_FragColor=vec4(c,1.0);}');
+  if (!vs || !fs) { fp.textContent='FPS 0'; return; }
+  var pr = gl.createProgram();
+  gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+    er.textContent = 'link: ' + gl.getProgramInfoLog(pr); fp.textContent='FPS 0'; return;
+  }
+  gl.useProgram(pr);
+
+  var V = [], N = [], I = [];
+  var faces = [
+    [[0,0,1],[1,0,0]], [[0,0,-1],[-1,0,0]],
+    [[1,0,0],[0,0,-1]], [[-1,0,0],[0,0,1]],
+    [[0,1,0],[1,0,0]], [[0,-1,0],[1,0,0]]
+  ];
+  for (var f=0; f<faces.length; f++){
+    var nn = faces[f][0], u = faces[f][1];
+    var vv = [nn[1]*u[2]-nn[2]*u[1], nn[2]*u[0]-nn[0]*u[2], nn[0]*u[1]-nn[1]*u[0]];
+    var base = V.length/3;
+    var corners = [[-1,-1],[1,-1],[1,1],[-1,1]];
+    for (var c=0;c<4;c++){
+      var a=corners[c][0], b=corners[c][1];
+      V.push(nn[0]+u[0]*a+vv[0]*b, nn[1]+u[1]*a+vv[1]*b, nn[2]+u[2]*a+vv[2]*b);
+      N.push(nn[0],nn[1],nn[2]);
+    }
+    I.push(base,base+1,base+2, base,base+2,base+3);
+  }
+  function buf(arr, type){
+    var b = gl.createBuffer();
+    gl.bindBuffer(type, b);
+    gl.bufferData(type, new Float32Array(arr), gl.STATIC_DRAW);
+    return b;
+  }
+  var vb = buf(V, gl.ARRAY_BUFFER), nb = buf(N, gl.ARRAY_BUFFER);
+  var ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
+  var ap = gl.getAttribLocation(pr,'p'), an = gl.getAttribLocation(pr,'n');
+  var umvp = gl.getUniformLocation(pr,'mvp'), unm = gl.getUniformLocation(pr,'nm');
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(0.05,0.07,0.11,1);
+
+  function mul(a,b){
+    var o = new Float32Array(16);
+    for (var r=0;r<4;r++) for (var c=0;c<4;c++){
+      var s=0; for (var k=0;k<4;k++) s += a[k*4+r]*b[c*4+k];
+      o[c*4+r]=s;
+    }
+    return o;
+  }
+  function persp(fov,asp,nr,fr){
+    var t = 1/Math.tan(fov/2), o = new Float32Array(16);
+    o[0]=t/asp; o[5]=t; o[10]=(fr+nr)/(nr-fr); o[11]=-1; o[14]=2*fr*nr/(nr-fr);
+    return o;
+  }
+  function rotY(a){var o=new Float32Array(16);o[0]=Math.cos(a);o[2]=-Math.sin(a);o[5]=1;o[8]=Math.sin(a);o[10]=Math.cos(a);o[15]=1;return o;}
+  function rotX(a){var o=new Float32Array(16);o[0]=1;o[5]=Math.cos(a);o[6]=Math.sin(a);o[9]=-Math.sin(a);o[10]=Math.cos(a);o[15]=1;return o;}
+  function transZ(z){var o=new Float32Array(16);o[0]=1;o[5]=1;o[10]=1;o[14]=z;o[15]=1;return o;}
+
+  var frames = 0, last = performance.now(), shown = 0;
+  function resize(){
+    var r = cv.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio||1, 2);
+    var w = Math.max(1, Math.round(r.width*dpr)), h = Math.max(1, Math.round(r.height*dpr));
+    if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  }
+  function draw(now){
+    resize();
+    gl.viewport(0,0,cv.width,cv.height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    var t = now/1000;
+    var mvp = mul(persp(0.9, cv.width/cv.height, 0.1, 100),
+              mul(transZ(-5.2), mul(rotX(t*0.7), rotY(t*0.9))));
+    gl.uniformMatrix4fv(umvp, false, mvp);
+    var nm = new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+    gl.uniformMatrix3fv(unm, false, nm);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.enableVertexAttribArray(ap);
+    gl.vertexAttribPointer(ap,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+    gl.enableVertexAttribArray(an);
+    gl.vertexAttribPointer(an,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.drawElements(gl.TRIANGLES, I.length, gl.UNSIGNED_SHORT, 0);
+    frames++;
+    if (now - last >= 500){
+      shown = Math.round(frames*1000/(now-last));
+      fp.textContent = 'FPS ' + shown;
+      frames = 0; last = now;
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

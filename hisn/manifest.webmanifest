@@ -1,0 +1,12 @@
+{
+  "name": "حصن النار — Hosn El Nar",
+  "short_name": "حصن النار",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0e1310",
+  "theme_color": "#0e1310",
+  "lang": "ar",
+  "dir": "rtl"
+}

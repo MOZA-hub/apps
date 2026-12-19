@@ -636,6 +636,7 @@
         .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
         .replace(/[\u0625\u0623\u0622\u0627]/g, "\u0627")
         .replace(/\u0649/g, "\u064A").replace(/\u0626/g, "\u064A").replace(/\u0624/g, "\u0648").replace(/\u0629/g, "\u0647")
+        .replace(/تانيه/g, "ثانيه").replace(/تاني\b/g, "ثاني").replace(/\bاجابه\b/g, "اجابه")
         .replace(/[\u060C\u061B\u061F\u066A-\u066D\u06D4\u00AB\u00BB]/g, " ")
         .replace(/[^0-9A-Za-z\u0600-\u06FF\s]/g, " ");
       const STOPP = {"من":1,"في":1,"علي":1,"على":1,"عن":1,"ما":1,"هو":1,"هي":1,"ده":1,"دي":1,"ايه":1,"إيه":1,"اللي":1,"مين":1,"كام":1,"ليه":1,"ازاي":1,"إزاي":1,"يعني":1,"يا":1,"مع":1,"كل":1,"بعد":1,"قبل":1,"بين":1,"لو":1,"ان":1,"أن":1,"كان":1,"هذا":1,"هذه":1,"مش":1,"لا":1,"و":1,"او":1,"أو":1};
@@ -678,6 +679,7 @@
         .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
         .replace(/[\u0625\u0623\u0622\u0627]/g, "\u0627")
         .replace(/\u0649/g, "\u064A").replace(/\u0626/g, "\u064A").replace(/\u0624/g, "\u0648").replace(/\u0629/g, "\u0647")
+        .replace(/تانيه/g, "ثانيه").replace(/تاني\b/g, "ثاني").replace(/\bاجابه\b/g, "اجابه")
         .replace(/[\u060C\u061B\u061F\u066A-\u066D\u06D4\u00AB\u00BB]/g, " ")
         .replace(/[^0-9A-Za-z\u0600-\u06FF\s]/g, " ").replace(/\s+/g, " ").trim();
     }
@@ -731,8 +733,11 @@
           const hay = d.t + " " + String(d.x || "").slice(0, 400);
           let sc = 0;
           for (const t of qt) if (hay.indexOf(t) >= 0) sc++;
-          const need = qt.length >= 4 ? 2 : 1;
-          if (sc >= need) hits.push({ sc: sc, d: d });
+          const titleNorm = packNorm(d.t || "");
+          let inTitle = 0;
+          for (const t of qt) if (t.length >= 3 && titleNorm.indexOf(t) >= 0) inTitle++;
+          if (inTitle === 0 && sc < 3) continue;
+          hits.push({ sc: sc + inTitle * 2, d: d });
         }
       }
       hits.sort(function (a, b) { return b.sc - a.sc; });

@@ -2094,7 +2094,7 @@ function getAiResponse(_x3) {
 }
 function _getAiResponse() {
   _getAiResponse = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(prompt) {
-    var mode, w, fb, ph, g, packHits, meta, first, txt, local, _t2, _t3, _t4, _t5;
+    var mode, w, fb, ph, g, packHits, meta, first, txt, srcLabel, srcUrl, local, _t2, _t3, _t4, _t5;
     return _regenerator().w(function (_context3) {
       while (1) switch (_context3.p = _context3.n) {
         case 0:
@@ -2183,11 +2183,13 @@ function _getAiResponse() {
           meta = packMeta();
           first = packHits[0];
           txt = String(first.x || "").slice(0, 900);
+          srcLabel = first.s || "ويكيبيديا — " + first.t;
+          srcUrl = first.u || "https://ar.wikipedia.org/wiki/" + encodeURIComponent(String(first.t || "").replace(/ /g, "_"));
           return _context3.a(2, {
-            text: txt + "\n\n📚 المصدر: " + (first.s || first.t) + "\n" + (first.u || "") + "\n🕒 المعرفة محدّثة لغاية " + (meta ? meta.date : ""),
+            text: txt + "\n\n📚 المصدر: " + srcLabel + "\n" + srcUrl + "\n🕒 المعرفة محدّثة لغاية " + (meta ? meta.date : ""),
             sources: [{
-              source: first.s || first.t,
-              url: first.u
+              source: srcLabel,
+              url: srcUrl
             }]
           });
         case 20:

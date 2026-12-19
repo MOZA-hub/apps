@@ -591,7 +591,9 @@
         const meta = packMeta();
         const first = packHits[0];
         const txt = String(first.x || "").slice(0, 900);
-        return { text: txt + "\n\n📚 المصدر: " + (first.s || first.t) + "\n" + (first.u || "") + "\n🕒 المعرفة محدّثة لغاية " + (meta ? meta.date : ""), sources: [{ source: first.s || first.t, url: first.u }] };
+        const srcLabel = first.s || ("ويكيبيديا — " + first.t);
+        const srcUrl = first.u || ("https://ar.wikipedia.org/wiki/" + encodeURIComponent(String(first.t || "").replace(/ /g, "_")));
+        return { text: txt + "\n\n📚 المصدر: " + srcLabel + "\n" + srcUrl + "\n🕒 المعرفة محدّثة لغاية " + (meta ? meta.date : ""), sources: [{ source: srcLabel, url: srcUrl }] };
       }
       const local = localReply(prompt);
       if (local) return { text: local, sources: [] };

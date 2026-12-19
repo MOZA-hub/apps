@@ -13,6 +13,8 @@ let out = src.replace(/<script>([\s\S]*?)<\/script>/g, (m, code) => {
   });
   return '<script>\n' + r.code + '\n</script>';
 });
-out = out.replace('<body>', '<body>\n<script>\n' + runtime + '\n</script>', 1);
+let poly = '';
+try { poly = fs.readFileSync('./node_modules/whatwg-fetch/dist/fetch.umd.js', 'utf8'); } catch (e) { poly = ''; }
+out = out.replace('<body>', '<body>\n<script>\n' + runtime + '\n</script>\n<script>\n' + poly + '\n</script>', 1);
 fs.writeFileSync(OUT, out);
 console.log('blocks transformed', blocks, 'out bytes', Buffer.byteLength(out));

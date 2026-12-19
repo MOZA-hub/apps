@@ -1,5 +1,5 @@
 /* my-ai-studio service worker — تحديث تلقائي + أوفلاين */
-const BUILD = "2026-12-19-v14";
+const BUILD = "2026-12-19-v15";
 const CACHE_NAME = "my-ai-studio-" + BUILD;
 const PAGE_URL = new URL("./index.html", self.location.href).href;
 const SCOPE_PATH = new URL("./", self.location.href).pathname;

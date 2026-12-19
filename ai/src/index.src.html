@@ -585,6 +585,19 @@
           } catch (e) {}
         }
       }
+      let logicHits = [];
+      try { logicHits = await searchLogic(prompt); } catch (e) {}
+      if (logicHits.length) {
+        const meta0 = packMeta();
+        const it = logicHits[0];
+        let out = "من بنك المنطق (أقرب سؤال):\n\nس: " + it.q + "\n";
+        if (it.o) out += "الاختيارات: " + it.o + "\n";
+        out += "الإجابة الصحيحة: " + it.a;
+        if (it.w) out += "\nالشرح: " + it.w;
+        out += "\n\n📚 المصدر: " + (it.s || "بنك المنطق");
+        if (meta0) out += "\n🕒 المعرفة محدّثة لغاية " + meta0.date;
+        return { text: out, sources: [{ source: it.s || "بنك المنطق" }] };
+      }
       let packHits = [];
       try { packHits = await searchPack(prompt); } catch (e) {}
       if (packHits.length) {
@@ -665,6 +678,13 @@
           const tr = await fetch(PACK_BASE + "titles.json");
           if (tr.ok) await idbPut("titles", await tr.text());
         } catch (e) {}
+        try {
+          if (!(await idbGet("logic"))) {
+            st.textContent = "بنزّل بنك المنطق…";
+            const lr = await fetch(PACK_BASE + "logic.json");
+            if (lr.ok) await idbPut("logic", await lr.text());
+          }
+        } catch (e) {}
         const count = man.shards.reduce(function (a, b) { return a + (b.n || 0); }, 0);
         localStorage.setItem(PACK_KEY, JSON.stringify({ date: man.date, shards: man.shards, count: count }));
         st.textContent = "جاهزة: " + count + " مقالة — محدّثة لغاية " + man.date;
@@ -691,6 +711,28 @@
       const txt = await idbGet("titles");
       if (txt) { try { PACK_TITLE_IDX = JSON.parse(txt); } catch (e) { PACK_TITLE_IDX = null; } }
       return PACK_TITLE_IDX;
+    }
+    const LOGIC_HINT = /منطق|قضيه|قضايا|استدلال|حدود|مصداق|تصور|تصديق|حملي|شرطي|قياس|مغالطه|مصادره|تعميم|تضاد|تداخل|تناقض|عكس|كليه|جزئيه|موجبه|سالبه|مفهوم|استقراء|تمثيل|استنباط|مقدمات|نتيجه/;
+    async function searchLogic(q) {
+      const txt = await idbGet("logic");
+      if (!txt) return [];
+      let data = null;
+      try { data = JSON.parse(txt); } catch (e) { return []; }
+      const qt = packToks(q);
+      if (qt.length < 2) return [];
+      const isLogic = LOGIC_HINT.test(packNorm(q));
+      const hits = [];
+      for (const it of (data.items || [])) {
+        let sc = 0;
+        for (const t of qt) if ((it.k || "").indexOf(t) >= 0) sc++;
+        const cov = sc / Math.min(qt.length, 6);
+        if (sc >= 2 && cov >= 0.5) hits.push({ sc: sc, cov: cov, it: it });
+      }
+      hits.sort(function (a, b) { return b.sc - a.sc; });
+      const best = hits[0];
+      if (!best) return [];
+      if (!isLogic && best.cov < 0.8) return [];
+      return hits.slice(0, 2).map(function (h) { return h.it; });
     }
     async function searchPack(q) {
       const meta = packMeta();

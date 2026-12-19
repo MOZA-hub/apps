@@ -2094,7 +2094,7 @@ function getAiResponse(_x3) {
 }
 function _getAiResponse() {
   _getAiResponse = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(prompt) {
-    var mode, w, fb, ph, g, packHits, meta, first, txt, srcLabel, srcUrl, local, _t2, _t3, _t4, _t5;
+    var mode, w, fb, ph, g, logicHits, meta0, it, out, packHits, meta, first, txt, srcLabel, srcUrl, local, _t2, _t3, _t4, _t5, _t6;
     return _regenerator().w(function (_context3) {
       while (1) switch (_context3.p = _context3.n) {
         case 0:
@@ -2164,20 +2164,51 @@ function _getAiResponse() {
           _context3.p = 14;
           _t4 = _context3.v;
         case 15:
-          packHits = [];
+          logicHits = [];
           _context3.p = 16;
           _context3.n = 17;
-          return searchPack(prompt);
+          return searchLogic(prompt);
         case 17:
-          packHits = _context3.v;
+          logicHits = _context3.v;
           _context3.n = 19;
           break;
         case 18:
           _context3.p = 18;
           _t5 = _context3.v;
         case 19:
-          if (!packHits.length) {
+          if (!logicHits.length) {
             _context3.n = 20;
+            break;
+          }
+          meta0 = packMeta();
+          it = logicHits[0];
+          out = "من بنك المنطق (أقرب سؤال):\n\nس: " + it.q + "\n";
+          if (it.o) out += "الاختيارات: " + it.o + "\n";
+          out += "الإجابة الصحيحة: " + it.a;
+          if (it.w) out += "\nالشرح: " + it.w;
+          out += "\n\n📚 المصدر: " + (it.s || "بنك المنطق");
+          if (meta0) out += "\n🕒 المعرفة محدّثة لغاية " + meta0.date;
+          return _context3.a(2, {
+            text: out,
+            sources: [{
+              source: it.s || "بنك المنطق"
+            }]
+          });
+        case 20:
+          packHits = [];
+          _context3.p = 21;
+          _context3.n = 22;
+          return searchPack(prompt);
+        case 22:
+          packHits = _context3.v;
+          _context3.n = 24;
+          break;
+        case 23:
+          _context3.p = 23;
+          _t6 = _context3.v;
+        case 24:
+          if (!packHits.length) {
+            _context3.n = 25;
             break;
           }
           meta = packMeta();
@@ -2192,24 +2223,24 @@ function _getAiResponse() {
               url: srcUrl
             }]
           });
-        case 20:
+        case 25:
           local = localReply(prompt);
           if (!local) {
-            _context3.n = 21;
+            _context3.n = 26;
             break;
           }
           return _context3.a(2, {
             text: local,
             sources: []
           });
-        case 21:
+        case 26:
           queuePending(prompt);
           return _context3.a(2, {
             text: "مش عندي إجابة أوفلاين للسؤال ده 🙏\nحفظته، وأول ما النت يرجع هجاوبك عليه هنا على طول.",
             sources: []
           });
       }
-    }, _callee3, null, [[16, 18], [11, 14], [4, 6], [1, 9]]);
+    }, _callee3, null, [[21, 23], [16, 18], [11, 14], [4, 6], [1, 9]]);
   }));
   return _getAiResponse.apply(this, arguments);
 } // ---------- offline encyclopedia pack ----------
@@ -2262,7 +2293,7 @@ function idbGet(_x6) {
 }
 function _idbGet() {
   _idbGet = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5(k) {
-    var db, _t6;
+    var db, _t7;
     return _regenerator().w(function (_context5) {
       while (1) switch (_context5.p = _context5.n) {
         case 0:
@@ -2286,7 +2317,7 @@ function _idbGet() {
           return _context5.a(2, _context5.v);
         case 3:
           _context5.p = 3;
-          _t6 = _context5.v;
+          _t7 = _context5.v;
           return _context5.a(2, null);
       }
     }, _callee5, null, [[0, 3]]);
@@ -2342,7 +2373,7 @@ function downloadPack() {
 }
 function _downloadPack() {
   _downloadPack = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
-    var btn, st, man, done, total, _iterator2, _step2, sh, have, r, tr, count, _t7, _t8, _t9, _t0, _t1, _t10;
+    var btn, st, man, done, total, _iterator2, _step2, sh, have, r, tr, lr, count, _t8, _t9, _t0, _t1, _t10, _t11, _t12, _t13;
     return _regenerator().w(function (_context6) {
       while (1) switch (_context6.p = _context6.n) {
         case 0:
@@ -2387,13 +2418,13 @@ function _downloadPack() {
           }
           throw new Error("shard " + sh.k);
         case 8:
-          _t7 = idbPut;
-          _t8 = sh.k;
+          _t8 = idbPut;
+          _t9 = sh.k;
           _context6.n = 9;
           return r.text();
         case 9:
           _context6.n = 10;
-          return _t7(_t8, _context6.v);
+          return _t8(_t9, _context6.v);
         case 10:
           done++;
           st.textContent = "بنزّل… " + done + " / " + total;
@@ -2405,8 +2436,8 @@ function _downloadPack() {
           break;
         case 13:
           _context6.p = 13;
-          _t9 = _context6.v;
-          _iterator2.e(_t9);
+          _t0 = _context6.v;
+          _iterator2.e(_t0);
         case 14:
           _context6.p = 14;
           _iterator2.f();
@@ -2421,19 +2452,49 @@ function _downloadPack() {
             _context6.n = 18;
             break;
           }
-          _t0 = idbPut;
+          _t1 = idbPut;
           _context6.n = 17;
           return tr.text();
         case 17:
           _context6.n = 18;
-          return _t0("titles", _context6.v);
+          return _t1("titles", _context6.v);
         case 18:
           _context6.n = 20;
           break;
         case 19:
           _context6.p = 19;
-          _t1 = _context6.v;
+          _t10 = _context6.v;
         case 20:
+          _context6.p = 20;
+          _context6.n = 21;
+          return idbGet("logic");
+        case 21:
+          if (_context6.v) {
+            _context6.n = 24;
+            break;
+          }
+          st.textContent = "بنزّل بنك المنطق…";
+          _context6.n = 22;
+          return fetch(PACK_BASE + "logic.json");
+        case 22:
+          lr = _context6.v;
+          if (!lr.ok) {
+            _context6.n = 24;
+            break;
+          }
+          _t11 = idbPut;
+          _context6.n = 23;
+          return lr.text();
+        case 23:
+          _context6.n = 24;
+          return _t11("logic", _context6.v);
+        case 24:
+          _context6.n = 26;
+          break;
+        case 25:
+          _context6.p = 25;
+          _t12 = _context6.v;
+        case 26:
           count = man.shards.reduce(function (a, b) {
             return a + (b.n || 0);
           }, 0);
@@ -2443,18 +2504,18 @@ function _downloadPack() {
             count: count
           }));
           st.textContent = "جاهزة: " + count + " مقالة — محدّثة لغاية " + man.date;
-          _context6.n = 22;
+          _context6.n = 28;
           break;
-        case 21:
-          _context6.p = 21;
-          _t10 = _context6.v;
+        case 27:
+          _context6.p = 27;
+          _t13 = _context6.v;
           st.textContent = "التحميل وقف. جرّب تاني وانت على نت.";
-        case 22:
+        case 28:
           btn.disabled = false;
-        case 23:
+        case 29:
           return _context6.a(2);
       }
-    }, _callee6, null, [[15, 19], [4, 13, 14, 15], [1, 21]]);
+    }, _callee6, null, [[20, 25], [15, 19], [4, 13, 14, 15], [1, 27]]);
   }));
   return _downloadPack.apply(this, arguments);
 }
@@ -2501,36 +2562,127 @@ function _packTitleIndex() {
   }));
   return _packTitleIndex.apply(this, arguments);
 }
-function searchPack(_x7) {
+var LOGIC_HINT = /منطق|قضيه|قضايا|استدلال|حدود|مصداق|تصور|تصديق|حملي|شرطي|قياس|مغالطه|مصادره|تعميم|تضاد|تداخل|تناقض|عكس|كليه|جزئيه|موجبه|سالبه|مفهوم|استقراء|تمثيل|استنباط|مقدمات|نتيجه/;
+function searchLogic(_x7) {
+  return _searchLogic.apply(this, arguments);
+}
+function _searchLogic() {
+  _searchLogic = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8(q) {
+    var txt, data, qt, isLogic, hits, _iterator3, _step3, it, sc, _iterator4, _step4, t, cov, best, _t14;
+    return _regenerator().w(function (_context8) {
+      while (1) switch (_context8.p = _context8.n) {
+        case 0:
+          _context8.n = 1;
+          return idbGet("logic");
+        case 1:
+          txt = _context8.v;
+          if (txt) {
+            _context8.n = 2;
+            break;
+          }
+          return _context8.a(2, []);
+        case 2:
+          data = null;
+          _context8.p = 3;
+          data = JSON.parse(txt);
+          _context8.n = 5;
+          break;
+        case 4:
+          _context8.p = 4;
+          _t14 = _context8.v;
+          return _context8.a(2, []);
+        case 5:
+          qt = packToks(q);
+          if (!(qt.length < 2)) {
+            _context8.n = 6;
+            break;
+          }
+          return _context8.a(2, []);
+        case 6:
+          isLogic = LOGIC_HINT.test(packNorm(q));
+          hits = [];
+          _iterator3 = _createForOfIteratorHelper(data.items || []);
+          try {
+            for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
+              it = _step3.value;
+              sc = 0;
+              _iterator4 = _createForOfIteratorHelper(qt);
+              try {
+                for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
+                  t = _step4.value;
+                  if ((it.k || "").indexOf(t) >= 0) sc++;
+                }
+              } catch (err) {
+                _iterator4.e(err);
+              } finally {
+                _iterator4.f();
+              }
+              cov = sc / Math.min(qt.length, 6);
+              if (sc >= 2 && cov >= 0.5) hits.push({
+                sc: sc,
+                cov: cov,
+                it: it
+              });
+            }
+          } catch (err) {
+            _iterator3.e(err);
+          } finally {
+            _iterator3.f();
+          }
+          hits.sort(function (a, b) {
+            return b.sc - a.sc;
+          });
+          best = hits[0];
+          if (best) {
+            _context8.n = 7;
+            break;
+          }
+          return _context8.a(2, []);
+        case 7:
+          if (!(!isLogic && best.cov < 0.8)) {
+            _context8.n = 8;
+            break;
+          }
+          return _context8.a(2, []);
+        case 8:
+          return _context8.a(2, hits.slice(0, 2).map(function (h) {
+            return h.it;
+          }));
+      }
+    }, _callee8, null, [[3, 4]]);
+  }));
+  return _searchLogic.apply(this, arguments);
+}
+function searchPack(_x8) {
   return _searchPack.apply(this, arguments);
 }
 function _searchPack() {
-  _searchPack = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8(q) {
-    var meta, qt, idx, words, cands, n, i, _loop, _ret, _i, _cands, scored, hits, _iterator4, _step4, p, txt, data, _iterator5, _step5, d, hay, sc, _iterator6, _step6, t, titleNorm, inTitle, _iterator7, _step7, _t11, _t12, _t13, _t14, _t15;
-    return _regenerator().w(function (_context9) {
-      while (1) switch (_context9.p = _context9.n) {
+  _searchPack = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee9(q) {
+    var meta, qt, idx, words, cands, n, i, _loop, _ret, _i, _cands, scored, hits, _iterator6, _step6, p, txt, data, _iterator7, _step7, d, hay, sc, _iterator8, _step8, t, titleNorm, inTitle, _iterator9, _step9, _t15, _t16, _t17, _t18, _t19;
+    return _regenerator().w(function (_context0) {
+      while (1) switch (_context0.p = _context0.n) {
         case 0:
           meta = packMeta();
           if (!(!meta || !meta.shards)) {
-            _context9.n = 1;
+            _context0.n = 1;
             break;
           }
-          return _context9.a(2, []);
+          return _context0.a(2, []);
         case 1:
           qt = packToks(q);
           if (qt.length) {
-            _context9.n = 2;
+            _context0.n = 2;
             break;
           }
-          return _context9.a(2, []);
+          return _context0.a(2, []);
         case 2:
-          _context9.p = 2;
-          _context9.n = 3;
+          _context0.p = 2;
+          _context0.n = 3;
           return packTitleIndex();
         case 3:
-          idx = _context9.v;
+          idx = _context0.v;
           if (!idx) {
-            _context9.n = 8;
+            _context0.n = 8;
             break;
           }
           words = packNorm(q).split(" ").filter(Boolean);
@@ -2547,87 +2699,87 @@ function _searchPack() {
           });
           _loop = /*#__PURE__*/_regenerator().m(function _loop() {
             var cand, key, txt, data, doc;
-            return _regenerator().w(function (_context8) {
-              while (1) switch (_context8.n) {
+            return _regenerator().w(function (_context9) {
+              while (1) switch (_context9.n) {
                 case 0:
                   cand = _cands[_i];
                   key = idx[cand];
                   if (key) {
-                    _context8.n = 1;
+                    _context9.n = 1;
                     break;
                   }
-                  return _context8.a(2, 0);
+                  return _context9.a(2, 0);
                 case 1:
-                  _context8.n = 2;
+                  _context9.n = 2;
                   return idbGet(key);
                 case 2:
-                  txt = _context8.v;
+                  txt = _context9.v;
                   if (txt) {
-                    _context8.n = 3;
+                    _context9.n = 3;
                     break;
                   }
-                  return _context8.a(2, 0);
+                  return _context9.a(2, 0);
                 case 3:
                   data = JSON.parse(txt);
                   doc = (data.docs || []).find(function (d) {
                     return packNorm(d.t) === cand;
                   });
                   if (!doc) {
-                    _context8.n = 4;
+                    _context9.n = 4;
                     break;
                   }
-                  return _context8.a(2, {
+                  return _context9.a(2, {
                     v: [doc]
                   });
                 case 4:
-                  return _context8.a(2);
+                  return _context9.a(2);
               }
             }, _loop);
           });
           _i = 0, _cands = cands;
         case 4:
           if (!(_i < _cands.length)) {
-            _context9.n = 8;
+            _context0.n = 8;
             break;
           }
-          return _context9.d(_regeneratorValues(_loop()), 5);
+          return _context0.d(_regeneratorValues(_loop()), 5);
         case 5:
-          _ret = _context9.v;
+          _ret = _context0.v;
           if (!(_ret === 0)) {
-            _context9.n = 6;
+            _context0.n = 6;
             break;
           }
-          return _context9.a(3, 7);
+          return _context0.a(3, 7);
         case 6:
           if (!_ret) {
-            _context9.n = 7;
+            _context0.n = 7;
             break;
           }
-          return _context9.a(2, _ret.v);
+          return _context0.a(2, _ret.v);
         case 7:
           _i++;
-          _context9.n = 4;
+          _context0.n = 4;
           break;
         case 8:
-          _context9.n = 10;
+          _context0.n = 10;
           break;
         case 9:
-          _context9.p = 9;
-          _t12 = _context9.v;
+          _context0.p = 9;
+          _t16 = _context0.v;
         case 10:
           scored = meta.shards.map(function (sh) {
             var sc = 0;
-            var _iterator3 = _createForOfIteratorHelper(qt),
-              _step3;
+            var _iterator5 = _createForOfIteratorHelper(qt),
+              _step5;
             try {
-              for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
-                var t = _step3.value;
+              for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
+                var t = _step5.value;
                 if ((sh.terms || "").indexOf(t) >= 0) sc++;
               }
             } catch (err) {
-              _iterator3.e(err);
+              _iterator5.e(err);
             } finally {
-              _iterator3.f();
+              _iterator5.f();
             }
             return {
               sh: sh,
@@ -2639,117 +2791,117 @@ function _searchPack() {
             return b.sc - a.sc;
           }).slice(0, 2);
           hits = [];
-          _iterator4 = _createForOfIteratorHelper(scored);
-          _context9.p = 11;
-          _iterator4.s();
+          _iterator6 = _createForOfIteratorHelper(scored);
+          _context0.p = 11;
+          _iterator6.s();
         case 12:
-          if ((_step4 = _iterator4.n()).done) {
-            _context9.n = 26;
+          if ((_step6 = _iterator6.n()).done) {
+            _context0.n = 26;
             break;
           }
-          p = _step4.value;
-          _context9.n = 13;
+          p = _step6.value;
+          _context0.n = 13;
           return idbGet(p.sh.k);
         case 13:
-          txt = _context9.v;
+          txt = _context0.v;
           if (txt) {
-            _context9.n = 14;
+            _context0.n = 14;
             break;
           }
-          return _context9.a(3, 25);
+          return _context0.a(3, 25);
         case 14:
           data = null;
-          _context9.p = 15;
+          _context0.p = 15;
           data = JSON.parse(txt);
-          _context9.n = 17;
+          _context0.n = 17;
           break;
         case 16:
-          _context9.p = 16;
-          _t13 = _context9.v;
-          return _context9.a(3, 25);
+          _context0.p = 16;
+          _t17 = _context0.v;
+          return _context0.a(3, 25);
         case 17:
-          _iterator5 = _createForOfIteratorHelper(data.docs || []);
-          _context9.p = 18;
-          _iterator5.s();
+          _iterator7 = _createForOfIteratorHelper(data.docs || []);
+          _context0.p = 18;
+          _iterator7.s();
         case 19:
-          if ((_step5 = _iterator5.n()).done) {
-            _context9.n = 22;
+          if ((_step7 = _iterator7.n()).done) {
+            _context0.n = 22;
             break;
           }
-          d = _step5.value;
+          d = _step7.value;
           hay = d.t + " " + String(d.x || "").slice(0, 400);
           sc = 0;
-          _iterator6 = _createForOfIteratorHelper(qt);
+          _iterator8 = _createForOfIteratorHelper(qt);
           try {
-            for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
-              t = _step6.value;
+            for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
+              t = _step8.value;
               if (hay.indexOf(t) >= 0) sc++;
             }
           } catch (err) {
-            _iterator6.e(err);
+            _iterator8.e(err);
           } finally {
-            _iterator6.f();
+            _iterator8.f();
           }
           titleNorm = packNorm(d.t || "");
           inTitle = 0;
-          _iterator7 = _createForOfIteratorHelper(qt);
+          _iterator9 = _createForOfIteratorHelper(qt);
           try {
-            for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
-              _t11 = _step7.value;
-              if (_t11.length >= 3 && titleNorm.indexOf(_t11) >= 0) inTitle++;
+            for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+              _t15 = _step9.value;
+              if (_t15.length >= 3 && titleNorm.indexOf(_t15) >= 0) inTitle++;
             }
           } catch (err) {
-            _iterator7.e(err);
+            _iterator9.e(err);
           } finally {
-            _iterator7.f();
+            _iterator9.f();
           }
           if (!(inTitle === 0 && sc < 3)) {
-            _context9.n = 20;
+            _context0.n = 20;
             break;
           }
-          return _context9.a(3, 21);
+          return _context0.a(3, 21);
         case 20:
           hits.push({
             sc: sc + inTitle * 2,
             d: d
           });
         case 21:
-          _context9.n = 19;
+          _context0.n = 19;
           break;
         case 22:
-          _context9.n = 24;
+          _context0.n = 24;
           break;
         case 23:
-          _context9.p = 23;
-          _t14 = _context9.v;
-          _iterator5.e(_t14);
+          _context0.p = 23;
+          _t18 = _context0.v;
+          _iterator7.e(_t18);
         case 24:
-          _context9.p = 24;
-          _iterator5.f();
-          return _context9.f(24);
+          _context0.p = 24;
+          _iterator7.f();
+          return _context0.f(24);
         case 25:
-          _context9.n = 12;
+          _context0.n = 12;
           break;
         case 26:
-          _context9.n = 28;
+          _context0.n = 28;
           break;
         case 27:
-          _context9.p = 27;
-          _t15 = _context9.v;
-          _iterator4.e(_t15);
+          _context0.p = 27;
+          _t19 = _context0.v;
+          _iterator6.e(_t19);
         case 28:
-          _context9.p = 28;
-          _iterator4.f();
-          return _context9.f(28);
+          _context0.p = 28;
+          _iterator6.f();
+          return _context0.f(28);
         case 29:
           hits.sort(function (a, b) {
             return b.sc - a.sc;
           });
-          return _context9.a(2, hits.slice(0, 2).map(function (h) {
+          return _context0.a(2, hits.slice(0, 2).map(function (h) {
             return h.d;
           }));
       }
-    }, _callee8, null, [[18, 23, 24, 25], [15, 16], [11, 27, 28, 29], [2, 9]]);
+    }, _callee9, null, [[18, 23, 24, 25], [15, 16], [11, 27, 28, 29], [2, 9]]);
   }));
   return _searchPack.apply(this, arguments);
 }
@@ -2776,43 +2928,43 @@ function flushPending() {
   return _flushPending.apply(this, arguments);
 }
 function _flushPending() {
-  _flushPending = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee9() {
-    var list, _iterator8, _step8, item, chat, out, base, _t16, _t17;
-    return _regenerator().w(function (_context0) {
-      while (1) switch (_context0.p = _context0.n) {
+  _flushPending = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee0() {
+    var list, _iterator0, _step0, item, chat, out, base, _t20, _t21;
+    return _regenerator().w(function (_context1) {
+      while (1) switch (_context1.p = _context1.n) {
         case 0:
           if (navigator.onLine) {
-            _context0.n = 1;
+            _context1.n = 1;
             break;
           }
-          return _context0.a(2);
+          return _context1.a(2);
         case 1:
           list = [];
-          _context0.p = 2;
+          _context1.p = 2;
           list = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]");
-          _context0.n = 4;
+          _context1.n = 4;
           break;
         case 3:
-          _context0.p = 3;
-          _t16 = _context0.v;
-          return _context0.a(2);
+          _context1.p = 3;
+          _t20 = _context1.v;
+          return _context1.a(2);
         case 4:
           if (list.length) {
-            _context0.n = 5;
+            _context1.n = 5;
             break;
           }
-          return _context0.a(2);
+          return _context1.a(2);
         case 5:
           localStorage.setItem(PENDING_KEY, "[]");
-          _iterator8 = _createForOfIteratorHelper(list);
-          _context0.p = 6;
-          _iterator8.s();
+          _iterator0 = _createForOfIteratorHelper(list);
+          _context1.p = 6;
+          _iterator0.s();
         case 7:
-          if ((_step8 = _iterator8.n()).done) {
-            _context0.n = 10;
+          if ((_step0 = _iterator0.n()).done) {
+            _context1.n = 10;
             break;
           }
-          item = _step8.value;
+          item = _step0.value;
           chat = getActiveChat();
           chat.messages.push({
             role: "user",
@@ -2821,32 +2973,32 @@ function _flushPending() {
           saveChats();
           renderChat();
           showTyping();
-          _context0.n = 8;
+          _context1.n = 8;
           return getAiResponse(item.q);
         case 8:
-          out = _context0.v;
+          out = _context1.v;
           hideTyping();
           base = typeof out === "string" ? out : out && out.text || "";
-          _context0.n = 9;
+          _context1.n = 9;
           return typeMessage("🔁 رد على سؤالك اللي سألته أوفلاين:\n\n" + base, chat);
         case 9:
-          _context0.n = 7;
+          _context1.n = 7;
           break;
         case 10:
-          _context0.n = 12;
+          _context1.n = 12;
           break;
         case 11:
-          _context0.p = 11;
-          _t17 = _context0.v;
-          _iterator8.e(_t17);
+          _context1.p = 11;
+          _t21 = _context1.v;
+          _iterator0.e(_t21);
         case 12:
-          _context0.p = 12;
-          _iterator8.f();
-          return _context0.f(12);
+          _context1.p = 12;
+          _iterator0.f();
+          return _context1.f(12);
         case 13:
-          return _context0.a(2);
+          return _context1.a(2);
       }
-    }, _callee9, null, [[6, 11, 12, 13], [2, 3]]);
+    }, _callee0, null, [[6, 11, 12, 13], [2, 3]]);
   }));
   return _flushPending.apply(this, arguments);
 }
@@ -2868,14 +3020,14 @@ function hideTyping() {
   var row = document.getElementById("typingRow");
   if (row) row.remove();
 }
-function typeMessage(_x8, _x9) {
+function typeMessage(_x9, _x0) {
   return _typeMessage.apply(this, arguments);
 }
 function _typeMessage() {
-  _typeMessage = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee0(text, chat) {
+  _typeMessage = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee1(text, chat) {
     var msg, bubbles, target, words, i;
-    return _regenerator().w(function (_context1) {
-      while (1) switch (_context1.n) {
+    return _regenerator().w(function (_context10) {
+      while (1) switch (_context10.n) {
         case 0:
           msg = {
             role: "ai",
@@ -2889,27 +3041,27 @@ function _typeMessage() {
           i = 0;
         case 1:
           if (!(i < words.length)) {
-            _context1.n = 3;
+            _context10.n = 3;
             break;
           }
           msg.text += (i === 0 ? "" : " ") + words[i];
           if (target) target.textContent = msg.text;
           scrollBottom();
-          _context1.n = 2;
+          _context10.n = 2;
           return new Promise(function (r) {
             return setTimeout(r, 18);
           });
         case 2:
           i++;
-          _context1.n = 1;
+          _context10.n = 1;
           break;
         case 3:
           saveChats();
           renderChat();
         case 4:
-          return _context1.a(2);
+          return _context10.a(2);
       }
-    }, _callee0);
+    }, _callee1);
   }));
   return _typeMessage.apply(this, arguments);
 }
@@ -2917,25 +3069,25 @@ function sendMessage() {
   return _sendMessage.apply(this, arguments);
 }
 function _sendMessage() {
-  _sendMessage = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee1() {
+  _sendMessage = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee10() {
     var input, text, chat, out, reply, srcs, labels;
-    return _regenerator().w(function (_context10) {
-      while (1) switch (_context10.n) {
+    return _regenerator().w(function (_context11) {
+      while (1) switch (_context11.n) {
         case 0:
           if (!isTyping) {
-            _context10.n = 1;
+            _context11.n = 1;
             break;
           }
-          return _context10.a(2);
+          return _context11.a(2);
         case 1:
           input = document.getElementById("promptInput");
           text = input.value.trim();
           if (text) {
-            _context10.n = 2;
+            _context11.n = 2;
             break;
           }
           input.focus();
-          return _context10.a(2);
+          return _context11.a(2);
         case 2:
           isTyping = true;
           document.getElementById("sendBtn").disabled = true;
@@ -2950,10 +3102,10 @@ function _sendMessage() {
           saveChats();
           renderChat();
           showTyping();
-          _context10.n = 3;
+          _context11.n = 3;
           return getAiResponse(text);
         case 3:
-          out = _context10.v;
+          out = _context11.v;
           hideTyping();
           reply = typeof out === "string" ? out : out && out.text || "";
           srcs = out && out.sources || [];
@@ -2966,16 +3118,16 @@ function _sendMessage() {
             });
             if (labels.length) reply += "\n\n📚 المصدر: " + labels.slice(0, 2).join(" · ");
           }
-          _context10.n = 4;
+          _context11.n = 4;
           return typeMessage(reply, chat);
         case 4:
           isTyping = false;
           document.getElementById("sendBtn").disabled = false;
           input.focus();
         case 5:
-          return _context10.a(2);
+          return _context11.a(2);
       }
-    }, _callee1);
+    }, _callee10);
   }));
   return _sendMessage.apply(this, arguments);
 }

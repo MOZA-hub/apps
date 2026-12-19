@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My AI Studio</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --sidebar: #161920;
+      --surface: #1e222b;
+      --border: #2c313d;
+      --text: #eceff4;
+      --muted: #98a2b3;
+      --accent: #4f8cff;
+      --accent-soft: #1d2d4a;
+      --user-bubble: #252b36;
+      --ok: #22c55e;
+      --off: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: var(--sidebar);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      transition: transform 0.25s ease;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 17px;
+      padding: 4px 6px 14px;
+    }
+    .brand span {
+      background: linear-gradient(90deg, #4f8cff, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .new-chat-btn {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 14px;
+      text-align: right;
+      margin-bottom: 12px;
+    }
+    .new-chat-btn:hover { background: #262b36; }
+    .side-title { font-size: 12px; color: var(--muted); margin: 8px 6px; }
+    .history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .hist-item {
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #d0d5dd;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hist-item:hover, .hist-item.active { background: var(--surface); }
+    .side-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--off); }
+    .dot.online { background: var(--ok); }
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .icon-btn:hover { background: var(--surface); }
+
+    /* Main Chat Area */
+    .main { flex: 1; display: flex; flex-direction: column; height: 100vh; position: relative; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 17, 21, 0.9);
+    }
+    .menu-btn {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .mode-select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .chat-inner { width: 100%; max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .welcome {
+      text-align: center;
+      margin: 40px auto 10px;
+      max-width: 600px;
+    }
+    .welcome h2 {
+      font-size: 28px;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #60a5fa, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .welcome p { color: var(--muted); font-size: 14.5px; margin-bottom: 22px; }
+    .chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; text-align: right; }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      font-size: 13.5px;
+      color: #e4e7ec;
+      line-height: 1.4;
+    }
+    .chip:hover { border-color: var(--accent); background: #232936; }
+
+    /* Messages */
+    .msg { display: flex; gap: 12px; align-items: flex-start; line-height: 1.65; font-size: 15px; }
+    .msg.user { justify-content: flex-end; }
+    .msg.user .bubble {
+      background: var(--user-bubble);
+      border: 1px solid var(--border);
+      padding: 10px 15px;
+      border-radius: 18px 18px 4px 18px;
+      max-width: 82%;
+      white-space: pre-wrap;
+    }
+    .msg.ai .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: bold;
+      background: linear-gradient(135deg, #4f8cff, #a855f7);
+      color: #fff;
+    }
+    .msg.ai .bubble {
+      flex: 1;
+      padding: 4px 2px;
+      white-space: pre-wrap;
+      color: #edf1f7;
+    }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 10px 16px 16px;
+      background: linear-gradient(to top, var(--bg) 75%, transparent);
+    }
+    .composer {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .composer:focus-within { border-color: var(--accent); }
+    .composer textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      resize: none;
+      max-height: 140px;
+      padding: 6px 4px;
+      outline: none;
+      line-height: 1.5;
+    }
+    .send-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .send-btn:hover { opacity: 0.9; }
+    .disclaimer { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+
+    /* Modal Settings */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; place-items: center; z-index: 50; padding: 16px;
+    }
+    .modal-bg.open { display: grid; }
+    .modal {
+      width: 100%; max-width: 440px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .modal h3 { margin-bottom: 10px; font-size: 17px; }
+    .modal label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    .modal input, .modal select {
+      width: 100%; padding: 9px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    @media (max-width: 760px) {
+      .sidebar { position: fixed; top: 0; bottom: 0; right: 0; transform: translateX(100%); }
+      .sidebar.open { transform: translateX(0); }
+      .menu-btn { display: inline-block; }
+      .chips { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- القائمة الجانبية -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span>✦ مساعدي الذكي</span>
+      <button class="menu-btn" onclick="toggleSidebar()" style="display:inline-block;padding:2px 8px;">✕</button>
+    </div>
+    <button class="new-chat-btn" onclick="newChat()">+ محادثة جديدة</button>
+    <div class="side-title">المحادثات السابقة</div>
+    <div class="history" id="historyList"></div>
+    <div class="side-footer">
+      <div class="status-pill"><span class="dot" id="netDot"></span><span id="netText">بدون نت (محلي)</span></div>
+      <button class="icon-btn" onclick="openSettings()">⚙ إعدادات الـ API</button>
+      <button class="icon-btn" onclick="clearAllChats()">🗑 مسح كل المحادثات</button>
+    </div>
+  </aside>
+
+  <!-- منطقة الشات الرئيسية -->
+  <main class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+        <strong style="font-size:15px;">My AI</strong>
+      </div>
+      <select class="mode-select" id="engineMode">
+        <option value="auto">تلقائي (بنت أو بدون نت)</option>
+        <option value="local">الوضع المحلي فقط (Offline)</option>
+        <option value="api">وضع الـ API (Online)</option>
+      </select>
+    </header>
+
+    <div class="chat-scroll" id="chatScroll">
+      <div class="chat-inner" id="chatInner"></div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="promptInput" rows="1" placeholder="اسألني أي سؤال في مذاكرتك أو أي موضوع..."></textarea>
+        <button class="send-btn" onclick="sendMessage()" title="إرسال">➤</button>
+      </div>
+      <div class="disclaimer">يعمل بدون نت عبر المحرك المحلي، وبنت عند إدخال مفتاح API من الإعدادات.</div>
+    </div>
+  </main>
+
+  <!-- نافذة الإعدادات -->
+  <div class="modal-bg" id="settingsModal">
+    <div class="modal">
+      <h3>إعدادات الاتصال (API)</h3>
+      <label>مفتاح Gemini API (اختياري للعمل أونلاين)</label>
+      <input type="password" id="apiKeyInput" placeholder="AIza..." />
+      <label>شخصية المساعد</label>
+      <select id="personaSelect">
+        <option value="tutor">مدرس أولى ثانوي مبسّط</option>
+        <option value="concise">مختصر وسريع</option>
+        <option value="coder">مبرمج ومساعد تقني</option>
+      </select>
+      <div class="modal-actions">
+        <button class="icon-btn" onclick="closeSettings()">إلغاء</button>
+        <button class="icon-btn" style="background:var(--accent);border-color:var(--accent);" onclick="saveSettings()">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CHATS_KEY = "my_ai_chats_v1";
+    const CFG_KEY = "my_ai_cfg_v1";
+
+    let chats = JSON.parse(localStorage.getItem(CHATS_KEY) || "[]");
+    let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{"apiKey":"","persona":"tutor"}');
+    let activeChatId = chats[0]?.id || null;
+
+    // قاعدة معرفة محلية تعمل بدون نت
+    const LOCAL_KB = [
+      {
+        keys: ["علوم", "متكاملة", "اتزان", "بيئة", "تفاعل"],
+        reply: "في العلوم المتكاملة (أولى ثانوي)، الفكرة الأساسية هي ربط الظاهرة كنظام واحد (فيزياء + كيمياء + أحياء).\n\nمفتاح الحل في الامتحان:\n1. حدد إيه العامل الثابت وإيه اللي اتغير.\n2. اربط المصطلح بالوظيفة أو التغير الناتج.\n3. استبعد الاختيارات المطلقة زي (دائمًا/أبدًا) إلا بدليل علمي.\n\nلو عايز، اكتبلي «اختبرني علوم» وهسألك سؤال اختيار من متعدد."
+      },
+      {
+        keys: ["تاريخ", "حضارة", "مصر", "فرعون"],
+        reply: "في التاريخ، عشان تحل أسئلة الاستنتاج صح:\n1. اربط الحدث بالسبب والنتيجة مش بالحفظ الحرفي للتاريخ.\n2. قارن بين العصور من حيث (السياسة – الاقتصاد – الثقافة).\n3. ركّز على الكلمات المفتاحية في السؤال زي: (تدل على / نستنتج من)."
+      },
+      {
+        keys: ["فلسفة", "منطق", "تفكير", "استدلال"],
+        reply: "في الفلسفة والمنطق:\n• التفكير العلمي يعتمد على الدليل والملاحظة المنظمة.\n• الاستنتاج: تنتقل فيه من مقدمات عامة لنتيجة خاصة.\n• دايمًا فرّق في السؤال بين (المعنى اللغوي) و(المعنى الاصطلاحي) و(المثال التطبيقي)."
+      },
+      {
+        keys: ["نحو", "عربي", "اعراب", "بلاغة"],
+        reply: "مفتاح النحو في أولى ثانوي:\n1. حدد نوع الجملة (اسمية ولا فعلية) قبل ما تعرب أي كلمة.\n2. اسأل نفسك عن وظيفة الكلمة في المعنى (فاعل؟ مفعول؟ حال؟ نعت؟).\n3. في البلاغة، ركّز على التشبيه (مشبه + مشبه به) والاستعارة (حذف أحد الطرفين)."
+      },
+      {
+        keys: ["برمجة", "html", "css", "js", "كود", "جافا"],
+        reply: "أساسيات الويب في 3 سطور:\n• HTML: الهيكل (العناوين، الأزرار، الفقرات).\n• CSS: الشكل والألوان والتنسيق.\n• JavaScript: التفاعل والذكاء (الضغطات، حفظ البيانات، الحسابات).\n\nاكتبلي اسم الفكرة اللي عايز تعملها وأديك مثال بسيط عليها."
+      },
+      {
+        keys: ["اختبرني", "سؤال", "امتحان", "تدريب"],
+        reply: "يلا نختبر نفسك!\n\nسؤال: أي مما يلي يُعد الأنسب عند تحليل ظاهرة بيئية ضمن العلوم المتكاملة؟\nأ) دراسة عنصر واحد بمعزل عن الباقي\nب) تتبع التفاعل بين العوامل الفيزيائية والكيميائية والحيوية\nج) الاعتماد على الملاحظة الشكلية فقط\n\nاكتبلي الحرف (أ أو ب أو ج) عشان أصحح لك."
+      },
+      {
+        keys: ["ب", "الاختيار ب"],
+        reply: "ممتاز! إجابة صحيحة (ب).\nالسبب: منهج العلوم المتكاملة بيدرس التفاعل بين العوامل الفيزيائية والكيميائية والحيوية معًا كنظام واحد."
+      },
+      {
+        keys: ["أ", "ج", "الاختيار أ", "الاختيار ج"],
+        reply: "مش دي الإجابة الأدق. الصحيح هو (ب): تتبع التفاعل بين العوامل الفيزيائية والكيميائية والحيوية معًا.\nجرّب تسألني «اختبرني» لو عايز سؤال تاني."
+      }
+    ];
+
+    function updateNet() {
+      const online = navigator.onLine;
+      document.getElementById("netDot").className = "dot" + (online ? " online" : "");
+      document.getElementById("netText").textContent = online ? "متصل بالنت (Online)" : "بدون نت (محلي)";
+    }
+    window.addEventListener("online", updateNet);
+    window.addEventListener("offline", updateNet);
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("open");
+    }
+
+    function openSettings() {
+      document.getElementById("apiKeyInput").value = cfg.apiKey || "";
+      document.getElementById("personaSelect").value = cfg.persona || "tutor";
+      document.getElementById("settingsModal").classList.add("open");
+    }
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+    function saveSettings() {
+      cfg.apiKey = document.getElementById("apiKeyInput").value.trim();
+      cfg.persona = document.getElementById("personaSelect").value;
+      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+      closeSettings();
+    }
+
+    function saveChats() {
+      localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
+      renderHistory();
+    }
+
+    function newChat() {
+      const chat = { id: Date.now().toString(), title: "محادثة جديدة", messages: [] };
+      chats.unshift(chat);
+      activeChatId = chat.id;
+      saveChats();
+      renderChat();
+      if (window.innerWidth <= 760) document.getElementById("sidebar").classList.remove("open");
+    }
+
+    function getActiveChat() {
+      if (!activeChatId) { newChat(); }
+      return chats.find(c => c.id === activeChatId) || chats[0];
+    }
+
+    function clearAllChats() {
+      chats = [];
+      activeChatId = null;
+      localStorage.removeItem(CHATS_KEY);
+      renderHistory();
+      renderChat();
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      el.innerHTML = chats.map(c =>
+        `<div class="hist-item ${c.id === activeChatId ? 'active' : ''}" onclick="selectChat('${c.id}')">${escapeHtml(c.title)}</div>`
+      ).join("");
+    }
+
+    function selectChat(id) {
+      activeChatId = id;
+      renderHistory();
+      renderChat();
+      if (window.innerWidth <= 760) document.getElementById("sidebar").classList.remove("open");
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function renderChat() {
+      const inner = document.getElementById("chatInner");
+      const chat = chats.find(c => c.id === activeChatId);
+      if (!chat || chat.messages.length === 0) {
+        inner.innerHTML = `
+          <div class="welcome">
+            <h2>أهلاً بك، اسألني أي حاجة</h2>
+            <p>واجهة سريعة زي Gemini وChatGPT — شغّالة معاك بدون نت وبنت.</p>
+            <div class="chips">
+              <div class="chip" onclick="quickSend('اختبرني في العلوم المتكاملة')">📝 اختبرني بسؤال اختيار من متعدد</div>
+              <div class="chip" onclick="quickSend('لخصلي طريقة حل أسئلة العلوم المتكاملة')">🔬 ملخص حل العلوم المتكاملة</div>
+              <div class="chip" onclick="quickSend('اديني مفتاح حل أسئلة التاريخ')">🏛 مفتاح حل أسئلة التاريخ</div>
+              <div class="chip" onclick="quickSend('اشرحلي الفرق بين HTML و CSS و JS')">💻 الفرق بين HTML وCSS وJS</div>
+            </div>
+          </div>`;
+        return;
+      }
+      inner.innerHTML = chat.messages.map(m =>
+        m.role === "user"
+          ? `<div class="msg user"><div class="bubble">${escapeHtml(m.text)}</div></div>`
+          : `<div class="msg ai"><div class="avatar">✦</div><div class="bubble">${escapeHtml(m.text)}</div></div>`
+      ).join("");
+      scrollBottom();
+    }
+
+    function scrollBottom() {
+      const sc = document.getElementById("chatScroll");
+      sc.scrollTop = sc.scrollHeight;
+    }
+
+    function quickSend(text) {
+      document.getElementById("promptInput").value = text;
+      sendMessage();
+    }
+
+    function localReply(prompt) {
+      const p = prompt.toLowerCase();
+      for (const item of LOCAL_KB) {
+        if (item.keys.some(k => p.includes(k))) return item.reply;
+      }
+      return `فهمت سؤالك: "${prompt}"\n\nأنا شغال حاليًا في **الوضع المحلي (بدون نت)**. تقدر تسألني مباشرة في:\n• العلوم المتكاملة\n• التاريخ\n• الفلسفة والمنطق\n• النحو والبلاغة\n• البرمجة (HTML / CSS / JS)\n• أو اكتب «اختبرني».\n\nولو عايز إجابات مفتوحة في أي موضوع، افتح ⚙ إعدادات الـ API وحط مفتاحك لما يكون فيه نت.`;
+    }
+
+    async function getAiResponse(prompt) {
+      const mode = document.getElementById("engineMode").value;
+      const canUseApi = navigator.onLine && cfg.apiKey && mode !== "local";
+      if (!canUseApi) {
+        if (mode === "api" && !cfg.apiKey) return "أدخل مفتاح API من زر الإعدادات (⚙) لاستخدام الوضع الأونلاين.";
+        if (mode === "api" && !navigator.onLine) return "لا يوجد اتصال بالإنترنت حاليًا. حوّل الوضع إلى تلقائي أو محلي.";
+        return localReply(prompt);
+      }
+
+      const personaText = cfg.persona === "concise"
+        ? "أجب بإيجاز شديد وبالعربية."
+        : cfg.persona === "coder"
+        ? "أنت مساعد برمجة محترف، أجب بالعربية مع أمثلة واضحة."
+        : "أنت مدرس أولى ثانوي مصري مبسّط، أجب بالعربية بأسلوب سهل ومنظم.";
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(cfg.apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${personaText}\n\nسؤال المستخدم: ${prompt}` }] }]
+          })
+        });
+        const data = await res.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || localReply(prompt);
+      } catch {
+        return localReply(prompt);
+      }
+    }
+
+    async function typeMessage(text, chat) {
+      const msg = { role: "ai", text: "" };
+      chat.messages.push(msg);
+      renderChat();
+      const bubbles = document.querySelectorAll(".msg.ai .bubble");
+      const target = bubbles[bubbles.length - 1];
+
+      const words = text.split(" ");
+      for (let i = 0; i < words.length; i++) {
+        msg.text += (i === 0 ? "" : " ") + words[i];
+        target.textContent = msg.text;
+        scrollBottom();
+        await new Promise(r => setTimeout(r, 25));
+      }
+      saveChats();
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("promptInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      const chat = getActiveChat();
+      if (chat.messages.length === 0) chat.title = text.slice(0, 28);
+      chat.messages.push({ role: "user", text });
+      input.value = "";
+      input.style.height = "auto";
+      saveChats();
+      renderChat();
+
+      const reply = await getAiResponse(text);
+      await typeMessage(reply, chat);
+    }
+
+    const ta = document.getElementById("promptInput");
+    ta.addEventListener("input", () => {
+      ta.style.height = "auto";
+      ta.style.height = Math.min(ta.scrollHeight, 140) + "px";
+    });
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    updateNet();
+    renderHistory();
+    renderChat();
+  </script>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>

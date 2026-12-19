@@ -635,6 +635,10 @@
           done++;
           st.textContent = "بنزّل… " + done + " / " + total;
         }
+        try {
+          const tr = await fetch(PACK_BASE + "titles.json");
+          if (tr.ok) await idbPut("titles", await tr.text());
+        } catch (e) {}
         const count = man.shards.reduce(function (a, b) { return a + (b.n || 0); }, 0);
         localStorage.setItem(PACK_KEY, JSON.stringify({ date: man.date, shards: man.shards, count: count }));
         st.textContent = "جاهزة: " + count + " مقالة — محدّثة لغاية " + man.date;
@@ -646,11 +650,48 @@
     function packMeta() {
       try { return JSON.parse(localStorage.getItem(PACK_KEY) || "null"); } catch (e) { return null; }
     }
+    function packNorm(s) {
+      return String(s || "").toLowerCase()
+        .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+        .replace(/[\u0625\u0623\u0622\u0627]/g, "\u0627")
+        .replace(/\u0649/g, "\u064A").replace(/\u0626/g, "\u064A").replace(/\u0624/g, "\u0648").replace(/\u0629/g, "\u0647")
+        .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    }
+    let PACK_TITLE_IDX = null;
+    async function packTitleIndex() {
+      if (PACK_TITLE_IDX) return PACK_TITLE_IDX;
+      const txt = await idbGet("titles");
+      if (txt) { try { PACK_TITLE_IDX = JSON.parse(txt); } catch (e) { PACK_TITLE_IDX = null; } }
+      return PACK_TITLE_IDX;
+    }
     async function searchPack(q) {
       const meta = packMeta();
       if (!meta || !meta.shards) return [];
       const qt = packToks(q);
-      if (qt.length < 2) return [];
+      if (!qt.length) return [];
+      // 1) exact title hit
+      try {
+        const idx = await packTitleIndex();
+        if (idx) {
+          const words = packNorm(q).split(" ").filter(Boolean);
+          const cands = [];
+          for (let n = Math.min(4, words.length); n >= 2; n--) {
+            for (let i = 0; i + n <= words.length; i++) cands.push(words.slice(i, i + n).join(" "));
+          }
+          words.filter(function (w) { return w.length >= 4; })
+               .sort(function (a, b) { return b.length - a.length; })
+               .forEach(function (w) { cands.push(w); });
+          for (const cand of cands) {
+            const key = idx[cand];
+            if (!key) continue;
+            const txt = await idbGet(key);
+            if (!txt) continue;
+            const data = JSON.parse(txt);
+            const doc = (data.docs || []).find(function (d) { return packNorm(d.t) === cand; });
+            if (doc) return [doc];
+          }
+        }
+      } catch (e) {}
       const scored = meta.shards.map(function (sh) {
         let sc = 0;
         for (const t of qt) if ((sh.terms || "").indexOf(t) >= 0) sc++;

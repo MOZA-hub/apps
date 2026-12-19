@@ -521,7 +521,7 @@
       });
       let data = null;
       try { data = await res.json(); } catch (e) { return null; }
-      if (data && typeof data.reply === "string" && data.reply.trim()) return { text: data.reply };
+      if (data && typeof data.reply === "string" && data.reply.trim()) return { text: data.reply, sources: Array.isArray(data.sources) ? data.sources : [] };
       if (data && data.message) return { warn: data.message };
       return null;
     }
@@ -542,7 +542,7 @@
       if (mode !== "local" && navigator.onLine) {
         try {
           const w = await askWorker(prompt);
-          if (w && w.text) return w.text;
+          if (w && w.text) return w;
           if (w && w.warn) return "⚠️ " + w.warn + "\n\n" + localReply(prompt);
         } catch (e) {}
         if (cfg.apiKey) {
@@ -552,7 +552,7 @@
           } catch (e) {}
         }
       }
-      return localReply(prompt);
+      return { text: localReply(prompt), sources: [] };
     }
 
     function showTyping() {
@@ -605,8 +605,15 @@
       renderChat();
 
       showTyping();
-      const reply = await getAiResponse(text);
+      const out = await getAiResponse(text);
       hideTyping();
+      let reply = typeof out === "string" ? out : (out && out.text) || "";
+      const srcs = (out && out.sources) || [];
+      if (srcs.length) {
+        const labels = [];
+        srcs.forEach(function (s) { if (s && s.source && labels.indexOf(s.source) < 0) labels.push(s.source); });
+        if (labels.length) reply += "\n\n📚 المصدر: " + labels.slice(0, 2).join(" · ");
+      }
       await typeMessage(reply, chat);
 
       isTyping = false;

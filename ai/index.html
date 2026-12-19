@@ -306,6 +306,11 @@
         <option value="concise">مختصر وسريع</option>
         <option value="coder">مبرمج ومساعد تقني</option>
       </select>
+      <label>موسوعة أوفلاين (معرفة عامة بدون نت)</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="icon-btn" id="packBtn" onclick="downloadPack()">نزّل الموسوعة</button>
+        <span id="packStatus" style="font-size:12px;color:var(--muted);">لسه مش متحمّلة</span>
+      </div>
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeSettings()">إلغاء</button>
         <button class="icon-btn" style="background:var(--accent);border-color:var(--accent);" onclick="saveSettings()">حفظ</button>
@@ -558,11 +563,121 @@
           } catch (e) {}
         }
       }
+      let packHits = [];
+      try { packHits = await searchPack(prompt); } catch (e) {}
+      if (packHits.length) {
+        const meta = packMeta();
+        const first = packHits[0];
+        const txt = String(first.x || "").slice(0, 900);
+        return { text: txt + "\n\n📚 المصدر: " + (first.s || first.t) + "\n" + (first.u || "") + "\n🕒 المعرفة محدّثة لغاية " + (meta ? meta.date : ""), sources: [{ source: first.s || first.t, url: first.u }] };
+      }
       const local = localReply(prompt);
       if (local) return { text: local, sources: [] };
       queuePending(prompt);
       return { text: "مش عندي إجابة أوفلاين للسؤال ده 🙏\nحفظته، وأول ما النت يرجع هجاوبك عليه هنا على طول.", sources: [] };
     }
+
+
+    // ---------- offline encyclopedia pack ----------
+    const PACK_BASE = "./pack/";
+    const PACK_KEY = "PACK_META";
+    function idbOpen() {
+      return new Promise(function (res, rej) {
+        const r = indexedDB.open("moza-pack", 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore("shards"); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      });
+    }
+    async function idbPut(k, v) {
+      const db = await idbOpen();
+      return new Promise(function (res, rej) {
+        const tx = db.transaction("shards", "readwrite");
+        tx.objectStore("shards").put(v, k);
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    }
+    async function idbGet(k) {
+      try {
+        const db = await idbOpen();
+        return await new Promise(function (res, rej) {
+          const tx = db.transaction("shards", "readonly");
+          const rq = tx.objectStore("shards").get(k);
+          rq.onsuccess = function () { res(rq.result); };
+          rq.onerror = function () { rej(rq.error); };
+        });
+      } catch (e) { return null; }
+    }
+    function packToks(s) {
+      const t = String(s || "").toLowerCase()
+        .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+        .replace(/[\u0625\u0623\u0622\u0627]/g, "\u0627")
+        .replace(/\u0649/g, "\u064A").replace(/\u0626/g, "\u064A").replace(/\u0624/g, "\u0648").replace(/\u0629/g, "\u0647")
+        .replace(/[^\p{L}\p{N}\s]/gu, " ");
+      const STOPP = {"من":1,"في":1,"علي":1,"على":1,"عن":1,"ما":1,"هو":1,"هي":1,"ده":1,"دي":1,"ايه":1,"إيه":1,"اللي":1,"مين":1,"كام":1,"ليه":1,"ازاي":1,"إزاي":1,"يعني":1,"يا":1,"مع":1,"كل":1,"بعد":1,"قبل":1,"بين":1,"لو":1,"ان":1,"أن":1,"كان":1,"هذا":1,"هذه":1,"مش":1,"لا":1,"و":1,"او":1,"أو":1};
+      return t.split(/\s+/).filter(function (w) { return w.length >= 2 && !STOPP[w]; });
+    }
+    async function downloadPack() {
+      const btn = document.getElementById("packBtn");
+      const st = document.getElementById("packStatus");
+      btn.disabled = true;
+      try {
+        const man = await (await fetch(PACK_BASE + "manifest.json", { cache: "no-store" })).json();
+        let done = 0, total = man.shards.length;
+        for (const sh of man.shards) {
+          const have = await idbGet(sh.k);
+          if (!have) {
+            const r = await fetch(PACK_BASE + sh.k + ".json");
+            if (!r.ok) throw new Error("shard " + sh.k);
+            await idbPut(sh.k, await r.text());
+          }
+          done++;
+          st.textContent = "بنزّل… " + done + " / " + total;
+        }
+        const count = man.shards.reduce(function (a, b) { return a + (b.n || 0); }, 0);
+        localStorage.setItem(PACK_KEY, JSON.stringify({ date: man.date, shards: man.shards, count: count }));
+        st.textContent = "جاهزة: " + count + " مقالة — محدّثة لغاية " + man.date;
+      } catch (e) {
+        st.textContent = "التحميل وقف. جرّب تاني وانت على نت.";
+      }
+      btn.disabled = false;
+    }
+    function packMeta() {
+      try { return JSON.parse(localStorage.getItem(PACK_KEY) || "null"); } catch (e) { return null; }
+    }
+    async function searchPack(q) {
+      const meta = packMeta();
+      if (!meta || !meta.shards) return [];
+      const qt = packToks(q);
+      if (qt.length < 2) return [];
+      const scored = meta.shards.map(function (sh) {
+        let sc = 0;
+        for (const t of qt) if ((sh.terms || "").indexOf(t) >= 0) sc++;
+        return { sh: sh, sc: sc };
+      }).filter(function (x) { return x.sc > 0; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 2);
+      const hits = [];
+      for (const p of scored) {
+        const txt = await idbGet(p.sh.k);
+        if (!txt) continue;
+        let data = null;
+        try { data = JSON.parse(txt); } catch (e) { continue; }
+        for (const d of (data.docs || [])) {
+          const hay = d.t + " " + String(d.x || "").slice(0, 400);
+          let sc = 0;
+          for (const t of qt) if (hay.indexOf(t) >= 0) sc++;
+          const need = qt.length >= 4 ? 2 : 1;
+          if (sc >= need) hits.push({ sc: sc, d: d });
+        }
+      }
+      hits.sort(function (a, b) { return b.sc - a.sc; });
+      return hits.slice(0, 2).map(function (h) { return h.d; });
+    }
+    (function packStatusInit() {
+      const m = packMeta();
+      const st = document.getElementById("packStatus");
+      if (st && m) st.textContent = "جاهزة: " + m.count + " مقالة — محدّثة لغاية " + m.date;
+    })();
 
     const PENDING_KEY = "PENDING_OFFLINE";
     function queuePending(prompt) {

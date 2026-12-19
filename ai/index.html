@@ -461,12 +461,18 @@
           : `<div class="msg ai">
                <div class="avatar">✦</div>
                <div class="content">
-                 <div class="bubble">${escapeHtml(m.text)}</div>
+                 <div class="bubble">${linkify(escapeHtml(m.text))}</div>
                  <button class="copy-btn" onclick="copyMsg(${i})">نسخ الرد</button>
                </div>
              </div>`
       ).join("");
       scrollBottom();
+    }
+
+    function linkify(safe) {
+      return safe.replace(/(https?:\/\/[^\s<>"]+)/g, function (u) {
+        return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>';
+      });
     }
 
     function copyMsg(idx) {
@@ -643,7 +649,11 @@
       const srcs = (out && out.sources) || [];
       if (srcs.length) {
         const labels = [];
-        srcs.forEach(function (s) { if (s && s.source && labels.indexOf(s.source) < 0) labels.push(s.source); });
+        srcs.forEach(function (s) {
+          if (!s) return;
+          const label = s.url ? (s.source ? s.source + " — " + s.url : s.url) : s.source;
+          if (label && labels.indexOf(label) < 0) labels.push(label);
+        });
         if (labels.length) reply += "\n\n📚 المصدر: " + labels.slice(0, 2).join(" · ");
       }
       await typeMessage(reply, chat);

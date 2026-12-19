@@ -571,7 +571,12 @@
         try {
           const w = await askWorker(prompt);
           if (w && w.text) return w;
-          if (w && w.warn) return "⚠️ " + w.warn + "\n\n" + localReply(prompt);
+          if (w && w.warn) {
+            let fb = null;
+            try { const ph = await searchPack(prompt); if (ph.length) fb = String(ph[0].x || "").slice(0, 700); } catch (e) {}
+            if (!fb) fb = localReply(prompt);
+            return { text: "⚠️ " + w.warn + (fb ? "\n\n" + fb : ""), sources: [] };
+          }
         } catch (e) {}
         if (cfg.apiKey) {
           try {

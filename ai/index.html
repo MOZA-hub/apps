@@ -2094,13 +2094,13 @@ function getAiResponse(_x3) {
 }
 function _getAiResponse() {
   _getAiResponse = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(prompt) {
-    var mode, w, g, packHits, meta, first, txt, local, _t2, _t3, _t4;
+    var mode, w, fb, ph, g, packHits, meta, first, txt, local, _t2, _t3, _t4, _t5;
     return _regenerator().w(function (_context3) {
       while (1) switch (_context3.p = _context3.n) {
         case 0:
           mode = document.getElementById("engineMode").value;
           if (!(mode !== "local" && navigator.onLine)) {
-            _context3.n = 11;
+            _context3.n = 15;
             break;
           }
           _context3.p = 1;
@@ -2115,52 +2115,69 @@ function _getAiResponse() {
           return _context3.a(2, w);
         case 3:
           if (!(w && w.warn)) {
-            _context3.n = 4;
+            _context3.n = 8;
             break;
           }
-          return _context3.a(2, "⚠️ " + w.warn + "\n\n" + localReply(prompt));
-        case 4:
-          _context3.n = 6;
-          break;
+          fb = null;
+          _context3.p = 4;
+          _context3.n = 5;
+          return searchPack(prompt);
         case 5:
-          _context3.p = 5;
-          _t2 = _context3.v;
+          ph = _context3.v;
+          if (ph.length) fb = String(ph[0].x || "").slice(0, 700);
+          _context3.n = 7;
+          break;
         case 6:
+          _context3.p = 6;
+          _t2 = _context3.v;
+        case 7:
+          if (!fb) fb = localReply(prompt);
+          return _context3.a(2, {
+            text: "⚠️ " + w.warn + (fb ? "\n\n" + fb : ""),
+            sources: []
+          });
+        case 8:
+          _context3.n = 10;
+          break;
+        case 9:
+          _context3.p = 9;
+          _t3 = _context3.v;
+        case 10:
           if (!cfg.apiKey) {
-            _context3.n = 11;
+            _context3.n = 15;
             break;
           }
-          _context3.p = 7;
-          _context3.n = 8;
+          _context3.p = 11;
+          _context3.n = 12;
           return askGemini(prompt);
-        case 8:
+        case 12:
           g = _context3.v;
           if (!g) {
-            _context3.n = 9;
+            _context3.n = 13;
             break;
           }
           return _context3.a(2, g);
-        case 9:
-          _context3.n = 11;
-          break;
-        case 10:
-          _context3.p = 10;
-          _t3 = _context3.v;
-        case 11:
-          packHits = [];
-          _context3.p = 12;
-          _context3.n = 13;
-          return searchPack(prompt);
         case 13:
-          packHits = _context3.v;
           _context3.n = 15;
           break;
         case 14:
           _context3.p = 14;
           _t4 = _context3.v;
         case 15:
+          packHits = [];
+          _context3.p = 16;
+          _context3.n = 17;
+          return searchPack(prompt);
+        case 17:
+          packHits = _context3.v;
+          _context3.n = 19;
+          break;
+        case 18:
+          _context3.p = 18;
+          _t5 = _context3.v;
+        case 19:
           if (!packHits.length) {
-            _context3.n = 16;
+            _context3.n = 20;
             break;
           }
           meta = packMeta();
@@ -2173,24 +2190,24 @@ function _getAiResponse() {
               url: first.u
             }]
           });
-        case 16:
+        case 20:
           local = localReply(prompt);
           if (!local) {
-            _context3.n = 17;
+            _context3.n = 21;
             break;
           }
           return _context3.a(2, {
             text: local,
             sources: []
           });
-        case 17:
+        case 21:
           queuePending(prompt);
           return _context3.a(2, {
             text: "مش عندي إجابة أوفلاين للسؤال ده 🙏\nحفظته، وأول ما النت يرجع هجاوبك عليه هنا على طول.",
             sources: []
           });
       }
-    }, _callee3, null, [[12, 14], [7, 10], [1, 5]]);
+    }, _callee3, null, [[16, 18], [11, 14], [4, 6], [1, 9]]);
   }));
   return _getAiResponse.apply(this, arguments);
 } // ---------- offline encyclopedia pack ----------
@@ -2243,7 +2260,7 @@ function idbGet(_x6) {
 }
 function _idbGet() {
   _idbGet = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5(k) {
-    var db, _t5;
+    var db, _t6;
     return _regenerator().w(function (_context5) {
       while (1) switch (_context5.p = _context5.n) {
         case 0:
@@ -2267,7 +2284,7 @@ function _idbGet() {
           return _context5.a(2, _context5.v);
         case 3:
           _context5.p = 3;
-          _t5 = _context5.v;
+          _t6 = _context5.v;
           return _context5.a(2, null);
       }
     }, _callee5, null, [[0, 3]]);
@@ -2323,7 +2340,7 @@ function downloadPack() {
 }
 function _downloadPack() {
   _downloadPack = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
-    var btn, st, man, done, total, _iterator2, _step2, sh, have, r, tr, count, _t6, _t7, _t8, _t9, _t0, _t1;
+    var btn, st, man, done, total, _iterator2, _step2, sh, have, r, tr, count, _t7, _t8, _t9, _t0, _t1, _t10;
     return _regenerator().w(function (_context6) {
       while (1) switch (_context6.p = _context6.n) {
         case 0:
@@ -2368,13 +2385,13 @@ function _downloadPack() {
           }
           throw new Error("shard " + sh.k);
         case 8:
-          _t6 = idbPut;
-          _t7 = sh.k;
+          _t7 = idbPut;
+          _t8 = sh.k;
           _context6.n = 9;
           return r.text();
         case 9:
           _context6.n = 10;
-          return _t6(_t7, _context6.v);
+          return _t7(_t8, _context6.v);
         case 10:
           done++;
           st.textContent = "بنزّل… " + done + " / " + total;
@@ -2386,8 +2403,8 @@ function _downloadPack() {
           break;
         case 13:
           _context6.p = 13;
-          _t8 = _context6.v;
-          _iterator2.e(_t8);
+          _t9 = _context6.v;
+          _iterator2.e(_t9);
         case 14:
           _context6.p = 14;
           _iterator2.f();
@@ -2402,18 +2419,18 @@ function _downloadPack() {
             _context6.n = 18;
             break;
           }
-          _t9 = idbPut;
+          _t0 = idbPut;
           _context6.n = 17;
           return tr.text();
         case 17:
           _context6.n = 18;
-          return _t9("titles", _context6.v);
+          return _t0("titles", _context6.v);
         case 18:
           _context6.n = 20;
           break;
         case 19:
           _context6.p = 19;
-          _t0 = _context6.v;
+          _t1 = _context6.v;
         case 20:
           count = man.shards.reduce(function (a, b) {
             return a + (b.n || 0);
@@ -2428,7 +2445,7 @@ function _downloadPack() {
           break;
         case 21:
           _context6.p = 21;
-          _t1 = _context6.v;
+          _t10 = _context6.v;
           st.textContent = "التحميل وقف. جرّب تاني وانت على نت.";
         case 22:
           btn.disabled = false;
@@ -2487,7 +2504,7 @@ function searchPack(_x7) {
 }
 function _searchPack() {
   _searchPack = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8(q) {
-    var meta, qt, idx, words, cands, n, i, _loop, _ret, _i, _cands, scored, hits, _iterator4, _step4, p, txt, data, _iterator5, _step5, d, hay, sc, _iterator6, _step6, t, need, _t10, _t11, _t12;
+    var meta, qt, idx, words, cands, n, i, _loop, _ret, _i, _cands, scored, hits, _iterator4, _step4, p, txt, data, _iterator5, _step5, d, hay, sc, _iterator6, _step6, t, need, _t11, _t12, _t13;
     return _regenerator().w(function (_context9) {
       while (1) switch (_context9.p = _context9.n) {
         case 0:
@@ -2594,7 +2611,7 @@ function _searchPack() {
           break;
         case 9:
           _context9.p = 9;
-          _t10 = _context9.v;
+          _t11 = _context9.v;
         case 10:
           scored = meta.shards.map(function (sh) {
             var sc = 0;
@@ -2646,7 +2663,7 @@ function _searchPack() {
           break;
         case 16:
           _context9.p = 16;
-          _t11 = _context9.v;
+          _t12 = _context9.v;
           return _context9.a(3, 18);
         case 17:
           _iterator5 = _createForOfIteratorHelper(data.docs || []);
@@ -2685,8 +2702,8 @@ function _searchPack() {
           break;
         case 20:
           _context9.p = 20;
-          _t12 = _context9.v;
-          _iterator4.e(_t12);
+          _t13 = _context9.v;
+          _iterator4.e(_t13);
         case 21:
           _context9.p = 21;
           _iterator4.f();
@@ -2727,7 +2744,7 @@ function flushPending() {
 }
 function _flushPending() {
   _flushPending = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee9() {
-    var list, _iterator7, _step7, item, chat, out, base, _t13, _t14;
+    var list, _iterator7, _step7, item, chat, out, base, _t14, _t15;
     return _regenerator().w(function (_context0) {
       while (1) switch (_context0.p = _context0.n) {
         case 0:
@@ -2744,7 +2761,7 @@ function _flushPending() {
           break;
         case 3:
           _context0.p = 3;
-          _t13 = _context0.v;
+          _t14 = _context0.v;
           return _context0.a(2);
         case 4:
           if (list.length) {
@@ -2787,8 +2804,8 @@ function _flushPending() {
           break;
         case 11:
           _context0.p = 11;
-          _t14 = _context0.v;
-          _iterator7.e(_t14);
+          _t15 = _context0.v;
+          _iterator7.e(_t15);
         case 12:
           _context0.p = 12;
           _iterator7.f();

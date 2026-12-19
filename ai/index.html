@@ -248,6 +248,20 @@
   </style>
 </head>
 <body>
+<script>
+(function () {
+  var ok = true;
+  try { new Function("var a={b:1};return a?.b;"); } catch (e) { ok = false; }
+  try { new RegExp("[\\p{L}]", "u"); } catch (e) { ok = false; }
+  if (!ok) {
+    var d = document.createElement("div");
+    d.style.cssText = "padding:18px;font-family:Tahoma,Arial,sans-serif;background:#0f1115;color:#eceff4;font-size:16px;line-height:1.7";
+    d.innerHTML = "نسخة متصفح الموبايل قديمة ومش بتشغل التطبيق.<br>افتح Play Store وحدّث \"Android System WebView\" أو \"Chrome\" وبعدين افتح الصفحة تاني.";
+    document.body.appendChild(d);
+  }
+})();
+</script>
+
 
   <aside class="sidebar" id="sidebar">
     <div class="brand">
@@ -364,7 +378,7 @@
     let chats = JSON.parse(localStorage.getItem(CHATS_KEY) || "[]");
     let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{"apiKey":"","persona":"tutor"}');
     let customKB = JSON.parse(localStorage.getItem(KB_KEY) || "[]");
-    let activeChatId = chats[0]?.id || null;
+    let activeChatId = (chats[0] && chats[0].id) || null;
     let isTyping = false;
 
     function updateNet() {
@@ -482,7 +496,8 @@
 
     function copyMsg(idx) {
       const chat = getActiveChat();
-      const txt = chat?.messages?.[idx]?.text || "";
+      const msg = chat && chat.messages && chat.messages[idx];
+      const txt = (msg && msg.text) || "";
       if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
     }
 
@@ -545,7 +560,9 @@
         body: JSON.stringify({ contents: [{ parts: [{ text: `${personaText}\n\n${prompt}` }] }] })
       });
       const data = await res.json();
-      return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      const cand = data && data.candidates && data.candidates[0];
+      const part = cand && cand.content && cand.content.parts && cand.content.parts[0];
+      return (part && part.text) || null;
     }
 
     async function getAiResponse(prompt) {
@@ -614,7 +631,8 @@
         .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
         .replace(/[\u0625\u0623\u0622\u0627]/g, "\u0627")
         .replace(/\u0649/g, "\u064A").replace(/\u0626/g, "\u064A").replace(/\u0624/g, "\u0648").replace(/\u0629/g, "\u0647")
-        .replace(/[^\p{L}\p{N}\s]/gu, " ");
+        .replace(/[\u060C\u061B\u061F\u066A-\u066D\u06D4\u00AB\u00BB]/g, " ")
+        .replace(/[^0-9A-Za-z\u0600-\u06FF\s]/g, " ");
       const STOPP = {"من":1,"في":1,"علي":1,"على":1,"عن":1,"ما":1,"هو":1,"هي":1,"ده":1,"دي":1,"ايه":1,"إيه":1,"اللي":1,"مين":1,"كام":1,"ليه":1,"ازاي":1,"إزاي":1,"يعني":1,"يا":1,"مع":1,"كل":1,"بعد":1,"قبل":1,"بين":1,"لو":1,"ان":1,"أن":1,"كان":1,"هذا":1,"هذه":1,"مش":1,"لا":1,"و":1,"او":1,"أو":1};
       return t.split(/\s+/).filter(function (w) { return w.length >= 2 && !STOPP[w]; });
     }
@@ -655,7 +673,8 @@
         .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
         .replace(/[\u0625\u0623\u0622\u0627]/g, "\u0627")
         .replace(/\u0649/g, "\u064A").replace(/\u0626/g, "\u064A").replace(/\u0624/g, "\u0648").replace(/\u0629/g, "\u0647")
-        .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+        .replace(/[\u060C\u061B\u061F\u066A-\u066D\u06D4\u00AB\u00BB]/g, " ")
+        .replace(/[^0-9A-Za-z\u0600-\u06FF\s]/g, " ").replace(/\s+/g, " ").trim();
     }
     let PACK_TITLE_IDX = null;
     async function packTitleIndex() {

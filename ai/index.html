@@ -3209,5 +3209,330 @@ renderChat();
   } catch (e) {}
 })();
 </script>
+
+<script>
+/* ===== مناهج الصفوف داخل المساعد الدراسي (أوفلاين) ===== */
+(function () {
+  var BASE = "./pack/curr/";
+  var MAN_KEY = "curr-manifest";
+  var MAN = null;
+  var SUBJ = {};
+  var GRADE_RE = [
+    { id: "g1", re: /(اولي|اول|اولى)\s*(ثانوي|ثانوى|بكالوريا|بكالوريه)|الصف الاول الثانوي|(^|\s)1\s*ثانوي/ },
+    { id: "g2", re: /(تانيه|تانيه|ثانيه|ثاني|تاني)\s*(ثانوي|ثانوى|بكالوريا|بكالوريه)|الصف الثاني الثانوي|(^|\s)2\s*ثانوي/ }
+  ];
+  var INTENT_RE = /منهج|مناهج|دروس|درس|فهرس|مقرر|بنود|وحدات|وحده|فصول|كام|عدد|ايه|اي|اللي فيها|بتدرس/;
+
+  function norm(s) {
+    if (typeof window.packNorm === "function") return window.packNorm(s);
+    return String(s || "").toLowerCase();
+  }
+
+  function getManifest() {
+    if (MAN) return Promise.resolve(MAN);
+    return idbGet(MAN_KEY).then(function (txt) {
+      if (txt) {
+        try { MAN = JSON.parse(txt); return MAN; } catch (e) {}
+      }
+      return fetch(BASE + "manifest.json", { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("manifest"); return r.text(); })
+        .then(function (t) {
+          MAN = JSON.parse(t);
+          idbPut(MAN_KEY, t);
+          preload();
+          return MAN;
+        })
+        .catch(function () { return null; });
+    });
+  }
+
+  function getSubject(gid, sid) {
+    var key = gid + "-" + sid;
+    if (SUBJ[key]) return Promise.resolve(SUBJ[key]);
+    return idbGet("curr-" + key).then(function (txt) {
+      if (txt) {
+        try { SUBJ[key] = JSON.parse(txt); return SUBJ[key]; } catch (e) {}
+      }
+      return fetch(BASE + key + ".json", { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("subj"); return r.text(); })
+        .then(function (t) {
+          SUBJ[key] = JSON.parse(t);
+          idbPut("curr-" + key, t);
+          return SUBJ[key];
+        })
+        .catch(function () { return null; });
+    });
+  }
+
+  var preloading = false;
+  function preload() {
+    if (preloading || !MAN) return;
+    preloading = true;
+    var list = [];
+    for (var i = 0; i < MAN.grades.length; i++) {
+      var g = MAN.grades[i];
+      for (var j = 0; j < g.subjects.length; j++) list.push([g.id, g.subjects[j].id]);
+    }
+    var k = 0;
+    function step() {
+      if (k >= list.length) { preloading = false; refreshStatus(); return; }
+      var pair = list[k++];
+      getSubject(pair[0], pair[1]).then(function () { setTimeout(step, 80); }, function () { setTimeout(step, 600); });
+    }
+    step();
+  }
+
+  function totalItems(man) {
+    var n = 0;
+    for (var i = 0; i < man.grades.length; i++)
+      for (var j = 0; j < man.grades[i].subjects.length; j++) n += man.grades[i].subjects[j].n;
+    return n;
+  }
+
+  function refreshStatus() {
+    var el = document.getElementById("currStatus");
+    if (!el || !MAN) return;
+    el.textContent = "المناهج: " + MAN.grades.length + " صف · " + totalItems(MAN) + " درس/بند — " + MAN.date;
+  }
+
+  function detectGrade(q) {
+    var n = norm(q);
+    for (var i = 0; i < GRADE_RE.length; i++) if (GRADE_RE[i].re.test(n)) return GRADE_RE[i].id;
+    return null;
+  }
+
+  function detectSubject(q, man, preferGid) {
+    var n = norm(q);
+    var best = null, bestLen = 0;
+    for (var i = 0; i < man.grades.length; i++) {
+      var g = man.grades[i];
+      var bonus = (preferGid && g.id === preferGid) ? 100 : 0;
+      for (var j = 0; j < g.subjects.length; j++) {
+        var s = g.subjects[j];
+        var keys = (s.keys || []).concat([s.name]);
+        for (var k = 0; k < keys.length; k++) {
+          var kk = norm(keys[k]);
+          if (!kk || kk.length < 3) continue;
+          if (n.indexOf(kk) >= 0 && (kk.length + bonus) > bestLen) { best = { grade: g, subj: s }; bestLen = kk.length + bonus; }
+        }
+      }
+    }
+    return best;
+  }
+
+  function metaLines(s) {
+    var order = ["عدد الدروس", "عدد البنود", "عدد الوحدات", "عدد الفصول", "عدد الأقسام",
+      "عدد الصفحات", "الجزء الأول", "الجزء الثاني", "المسار", "إجباري ولا اختياري؟", "الدرجة", "الترم"];
+    var out = [];
+    for (var i = 0; i < order.length; i++) {
+      if (s.meta && s.meta[order[i]]) out.push(order[i] + ": " + s.meta[order[i]]);
+    }
+    return out;
+  }
+
+  function renderSubject(s, grade, limit) {
+    var out = [];
+    out.push("📚 منهج " + s.name + " — " + grade.name);
+    var ml = metaLines(s);
+    if (ml.length) out.push(ml.join(" · "));
+    out.push("");
+    var budget = limit || 1600;
+    for (var i = 0; i < s.sections.length; i++) {
+      var sec = s.sections[i];
+      if (sec.title && sec.title !== "بنود") out.push("■ " + sec.title + " (" + sec.items.length + ")");
+      var shown = 0;
+      for (var j = 0; j < sec.items.length; j++) {
+        var it = sec.items[j];
+        var line = "• " + (it.n && it.n !== it.t ? it.n + " — " : "") + it.t + (it.p ? " (ص " + it.p + ")" : "");
+        if (out.join("\n").length + line.length > budget) {
+          var rest = 0;
+          for (var a = i; a < s.sections.length; a++) rest += s.sections[a].items.length;
+          rest -= shown;
+          out.push("… وفاضل " + rest + " بند كمان — افتح «المناهج» من فوق تشوف المنهج كله.");
+          return out.join("\n") + "\n\n📚 المصدر: " + s.src.label + "\n" + s.src.url;
+        }
+        out.push(line);
+        shown++;
+      }
+    }
+    return out.join("\n") + "\n\n📚 المصدر: " + s.src.label + "\n" + s.src.url;
+  }
+
+  function renderGrade(g) {
+    var out = ["📚 مناهج " + g.name + " — " + g.subjects.length + " مادة:"];
+    var tot = 0;
+    for (var i = 0; i < g.subjects.length; i++) {
+      var s = g.subjects[i];
+      tot += s.n;
+      out.push("• " + s.name + " — " + s.n + " " + (s.ch ? "(" + s.ch + " وحدة/فصل)" : ""));
+    }
+    out.push("");
+    out.push("المجموع " + tot + " درس/بند · " + (g.note || ""));
+    out.push("قول اسم المادة عشان أطلعلك الدروس كلها، أو افتح «المناهج» من فوق.");
+    return out.join("\n");
+  }
+
+  function answer(q) {
+    return getManifest().then(function (man) {
+      if (!man) return null;
+      var gid = detectGrade(q);
+      var hit = detectSubject(q, man, gid);
+      if (hit && gid && hit.grade.id !== gid) {
+        // say the subject belongs to another grade
+        var g = null;
+        for (var i = 0; i < man.grades.length; i++) if (man.grades[i].id === gid) g = man.grades[i];
+        if (g) return { text: renderGrade(g), sources: [] };
+      }
+      if (hit) {
+        return getSubject(hit.grade.id, hit.subj.id).then(function (s) {
+          if (!s) return null;
+          return { text: renderSubject(s, hit.grade), sources: [{ source: s.src.label, url: s.src.url }] };
+        });
+      }
+      if (gid) {
+        for (var k = 0; k < man.grades.length; k++)
+          if (man.grades[k].id === gid) return { text: renderGrade(man.grades[k]), sources: [] };
+      }
+      var nq = norm(q);
+      if (/مناهج|منهج الصفوف|كل الصفوف|المناهج/.test(nq)) {
+        var out = ["📚 المناهج اللي عندي أوفلاين:"];
+        for (var m = 0; m < man.grades.length; m++)
+          out.push("• " + man.grades[m].name + " — " + man.grades[m].subjects.length + " مادة · " +
+            man.grades[m].subjects.reduce(function (a, b) { return a + b.n; }, 0) + " درس/بند");
+        out.push("");
+        out.push("اكتب اسم الصف والمادة (مثال: منهج الرياضيات تانية بكالوريا) وأطلعلك الدروس.");
+        return { text: out.join("\n"), sources: [] };
+      }
+      return null;
+    }).catch(function () { return null; });
+  }
+
+  /* ---- واجهة التصفح ---- */
+  function el(id) { return document.getElementById(id); }
+
+  function openCurr() {
+    var m = el("currModal");
+    if (m) m.classList.add("open");
+    showGrades();
+  }
+  function closeCurr() {
+    var m = el("currModal");
+    if (m) m.classList.remove("open");
+  }
+  function showGrades() {
+    getManifest().then(function (man) {
+      var box = el("currBody");
+      if (!man) { box.innerHTML = "<p>المناهج لسه مش متحمّلة. افتح الصفحة وانت على نت مرة واحدة.</p>"; return; }
+      var h = "";
+      for (var i = 0; i < man.grades.length; i++) {
+        var g = man.grades[i];
+        h += '<button class="icon-btn curr-g" data-g="' + i + '" style="width:100%;margin:6px 0;text-align:right;">' +
+          g.name + " — " + g.subjects.length + " مادة</button>";
+      }
+      h += '<p style="font-size:12px;color:var(--muted);margin-top:10px;">' + (man.src_note || "") + "</p>";
+      box.innerHTML = h;
+      var btns = box.querySelectorAll(".curr-g");
+      for (var k = 0; k < btns.length; k++) {
+        btns[k].onclick = function () { showSubjects(man, parseInt(this.getAttribute("data-g"), 10)); };
+      }
+    });
+  }
+  function showSubjects(man, gi) {
+    var g = man.grades[gi];
+    var h = '<button class="icon-btn" onclick="window.__currGrades()" style="margin-bottom:8px;">↩ الصفوف</button>';
+    h += '<div style="font-size:13px;color:var(--muted);margin-bottom:6px;">' + g.name + " · " + (g.note || "") + "</div>";
+    for (var i = 0; i < g.subjects.length; i++) {
+      var s = g.subjects[i];
+      h += '<button class="icon-btn curr-s" data-i="' + i + '" style="width:100%;margin:4px 0;text-align:right;">' +
+        s.name + ' <span style="color:var(--muted);font-size:12px;">(' + s.n + ")</span></button>";
+    }
+    el("currBody").innerHTML = h;
+    var btns = el("currBody").querySelectorAll(".curr-s");
+    for (var k = 0; k < btns.length; k++) {
+      btns[k].onclick = function () { showSubject(g, g.subjects[parseInt(this.getAttribute("data-i"), 10)]); };
+    }
+  }
+  function showSubject(g, s) {
+    getSubject(g.id, s.id).then(function (d) {
+      if (!d) { el("currBody").innerHTML = "<p>المادة دي مش متحمّلة أوفلاين.</p>"; return; }
+      var h = '<button class="icon-btn" onclick="window.__currGrades()" style="margin-bottom:8px;">↩ الصفوف</button>';
+      h += "<h4 style='margin:4px 0 6px;'>" + d.name + " — " + g.name + "</h4>";
+      var ml = metaLines(d);
+      if (ml.length) h += '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">' + ml.join(" · ") + "</div>";
+      for (var i = 0; i < d.sections.length; i++) {
+        var sec = d.sections[i];
+        h += '<div class="curr-sec">' + (sec.title && sec.title !== "بنود" ? sec.title : "الدروس") +
+          ' <span style="color:var(--muted);">(' + sec.items.length + ")</span></div>";
+        for (var j = 0; j < sec.items.length; j++) {
+          var it = sec.items[j];
+          h += '<div class="curr-it">' + (it.n && it.n !== it.t ? "<b>" + it.n + "</b> " : "") + it.t +
+            (it.p ? ' <span style="color:var(--muted);">ص ' + it.p + "</span>" : "") + "</div>";
+        }
+      }
+      h += '<p style="font-size:12px;color:var(--muted);margin-top:10px;">📚 ' + d.src.label +
+        ' — <a href="' + d.src.url + '" target="_blank" style="color:var(--accent);">المصدر</a></p>';
+      el("currBody").innerHTML = h;
+    });
+  }
+  window.__currGrades = showGrades;
+  window.openCurr = openCurr;
+  window.closeCurr = closeCurr;
+
+  /* ---- دمج مع الرد ---- */
+  function hook() {
+    if (typeof window.getAiResponse !== "function" || window.__currHooked) return;
+    window.__currHooked = true;
+    var orig = window.getAiResponse;
+    window.getAiResponse = function (prompt) {
+      return answer(prompt).then(function (r) {
+        if (r) return r;
+        return orig(prompt);
+      });
+    };
+  }
+
+  function addUI() {
+    var css = document.createElement("style");
+    css.textContent = ".curr-sec{margin:10px 0 4px;font-weight:bold;color:var(--accent);font-size:13px;}" +
+      ".curr-it{font-size:13px;padding:2px 0;border-bottom:1px solid #1d222c;line-height:1.6;}" +
+      "#currBody{max-height:60vh;overflow:auto;padding:2px;}" +
+      ".curr-fab{position:fixed;bottom:86px;left:12px;z-index:40;background:var(--accent);color:#0b0e13;border:none;border-radius:20px;padding:8px 12px;font-size:13px;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,.4);}";
+    document.head.appendChild(css);
+
+    var modal = document.createElement("div");
+    modal.className = "modal-bg";
+    modal.id = "currModal";
+    modal.innerHTML = '<div class="modal"><h3>مناهج الصفوف</h3><div id="currBody"></div>' +
+      '<div class="modal-actions"><button class="icon-btn" onclick="closeCurr()">إغلاق</button></div></div>';
+    modal.onclick = function (e) { if (e.target === modal) closeCurr(); };
+    document.body.appendChild(modal);
+
+    var acts = document.querySelector(".top-actions");
+    if (acts) {
+      var b = document.createElement("button");
+      b.className = "small-btn";
+      b.textContent = "📚 المناهج";
+      b.onclick = openCurr;
+      acts.insertBefore(b, acts.firstChild);
+    }
+
+    var sm = document.querySelector("#settingsModal .modal");
+    if (sm && !el("currStatus")) {
+      var row = document.createElement("div");
+      row.style.cssText = "margin-top:8px;font-size:12px;color:var(--muted);";
+      row.innerHTML = 'مناهج الصفوف (أوفلاين): <span id="currStatus">لسه</span>';
+      var acts2 = sm.querySelector(".modal-actions");
+      if (acts2) sm.insertBefore(row, acts2);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { addUI(); hook(); getManifest().then(refreshStatus); });
+  } else {
+    addUI(); hook(); getManifest().then(refreshStatus);
+  }
+})();
+
+</script>
 </body>
 </html>

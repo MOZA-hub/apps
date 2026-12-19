@@ -287,10 +287,10 @@
 
     <div class="composer-wrap">
       <div class="composer">
-        <textarea id="promptInput" rows="1" placeholder="اكتب سؤالك هنا (علوم متكاملة، تاريخ، فلسفة، نحو...)" autocomplete="off"></textarea>
+        <textarea id="promptInput" rows="1" placeholder="اكتب سؤالك هنا (دراسة، أو أي حاجة عامة...)" autocomplete="off"></textarea>
         <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="إرسال">➤</button>
       </div>
-      <div class="disclaimer">بالنت بيسأل المساعد الذكي • ومن غير نت بيرد من البنك المحلي.</div>
+      <div class="disclaimer">بالنت بيسأل المساعد الذكي • ومن غير نت بيرد من اللي متخزن على الموبايل.</div>
     </div>
   </main>
 
@@ -498,7 +498,7 @@
       for (const item of all) {
         if (item.keys.some(k => p.includes(k))) return item.reply;
       }
-      return `تم استلام سؤالك: "${prompt}"\n\nفي الوضع المحلي (بدون نت)، تقدر تضيف إجابة أو درس مخصص ليه من زر (+ سؤال/درس) عشان يفتكره دايمًا.`;
+      return null;
     }
 
     const WORKER_URL = "https://moza-ai.moza-moza11222.workers.dev";
@@ -552,8 +552,40 @@
           } catch (e) {}
         }
       }
-      return { text: localReply(prompt), sources: [] };
+      const local = localReply(prompt);
+      if (local) return { text: local, sources: [] };
+      queuePending(prompt);
+      return { text: "مش عندي إجابة أوفلاين للسؤال ده 🙏\nحفظته، وأول ما النت يرجع هجاوبك عليه هنا على طول.", sources: [] };
     }
+
+    const PENDING_KEY = "PENDING_OFFLINE";
+    function queuePending(prompt) {
+      try {
+        const list = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]");
+        if (list.some(function (x) { return x.q === prompt; })) return;
+        list.push({ q: prompt, ts: Date.now() });
+        localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-20)));
+      } catch (e) {}
+    }
+    async function flushPending() {
+      if (!navigator.onLine) return;
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]"); } catch (e) { return; }
+      if (!list.length) return;
+      localStorage.setItem(PENDING_KEY, "[]");
+      for (const item of list) {
+        const chat = getActiveChat();
+        chat.messages.push({ role: "user", text: item.q });
+        saveChats(); renderChat();
+        showTyping();
+        const out = await getAiResponse(item.q);
+        hideTyping();
+        const base = typeof out === "string" ? out : (out && out.text) || "";
+        await typeMessage("🔁 رد على سؤالك اللي سألته أوفلاين:\n\n" + base, chat);
+      }
+    }
+    window.addEventListener("online", function () { setTimeout(flushPending, 1500); });
+    setTimeout(flushPending, 2500);
 
     function showTyping() {
       const inner = document.getElementById("chatInner");

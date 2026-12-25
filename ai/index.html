@@ -3748,7 +3748,7 @@ renderChat();
     var f = fileInput.files && fileInput.files[0];
     if (!f) return;
     status("بجهّز الصورة…");
-    shrink(f, 1400, 0.72, function (full) {
+    shrink(f, 1200, 0.7, function (full) {
       shrink(f, 340, 0.5, function (thumb) {
         status("");
         sendImage(full, thumb);
@@ -3777,9 +3777,9 @@ renderChat();
     if (chat.messages.length === 1) chat.title = "سؤال من صورة";
     saveChats();
     renderChat();
-    status("بقرا الصورة…");
+    status("بقرا الصورة… يتيمه نص دقيقة على النت الضعيف");
     showTyping();
-    postJSON("/v1/vision", { image: full }, 90000).then(function (d) {
+    postJSON("/v1/vision", { image: full }, 150000).then(function (d) {
       hideTyping();
       status("");
       if (d && d.ok && (d.answer || d.reply)) {

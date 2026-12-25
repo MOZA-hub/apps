@@ -3534,5 +3534,380 @@ renderChat();
 })();
 
 </script>
+<style>
+  .ai-tools{display:flex;gap:6px;align-items:center;padding:0 2px 6px;flex-wrap:wrap}
+  .ai-tools button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:7px 10px;font-size:14px;cursor:pointer;line-height:1.2}
+  .ai-tools button.on{background:#17324f;border-color:var(--accent);color:#cfe4ff}
+  .ai-tools button.rec{background:#4a1520;border-color:#e14b5a;color:#ffd7dc}
+  #aiStatus{font-size:12px;color:var(--muted)}
+  .msg.user .bubble img.shot{display:block;max-width:210px;width:100%;border-radius:10px;margin-bottom:6px;border:1px solid var(--border)}
+  .spk-btn{background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;padding:2px 6px;margin-inline-start:4px}
+</style>
+<script>
+/* ===== ترقية المساعد: مايك + صوت رد + صورة السؤال (OCR) + الـAPI ===== */
+(function () {
+  var WORKER = "https://moza-ai.moza-moza11222.workers.dev";
+  var SPEAK_KEY = "ai_speak_on";
+  var speakOn = localStorage.getItem(SPEAK_KEY) !== "0";
+  var listening = false;
+  var rec = null;
+  var audioEl = null;
+  var fileInput = null;
+  var voicesReady = false;
+
+  function $(id) { return document.getElementById(id); }
+  function status(msg) { var s = $("aiStatus"); if (s) s.textContent = msg || ""; }
+
+  // ---------- شريط الأدوات ----------
+  var wrap = document.querySelector(".composer-wrap");
+  if (wrap) {
+    var bar = document.createElement("div");
+    bar.className = "ai-tools";
+    bar.innerHTML =
+      '<button id="aiMicBtn" type="button" title="اتكلم وسيب الباقي عليا">🎤 اتكلم</button>' +
+      '<button id="aiCamBtn" type="button" title="صوّر السؤال بالكاميرا">📷 صوّر سؤال</button>' +
+      '<button id="aiGalBtn" type="button" title="هات صورة السؤال من الجهاز">🖼 صورة</button>' +
+      '<button id="aiSpkBtn" type="button" title="صوت الرد">🔊 صوت الرد</button>' +
+      '<span id="aiStatus"></span>';
+    wrap.insertBefore(bar, wrap.firstChild);
+  }
+
+  fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.style.display = "none";
+  document.body.appendChild(fileInput);
+
+  function toggleSpkBtn() {
+    var b = $("aiSpkBtn");
+    if (b) b.className = speakOn ? "on" : "";
+  }
+  toggleSpkBtn();
+
+  if (window.speechSynthesis) {
+    try {
+      speechSynthesis.onvoiceschanged = function () { voicesReady = true; };
+      speechSynthesis.getVoices();
+    } catch (e) {}
+  }
+
+  // ---------- المايك: كلام → نص ----------
+  function mic() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { status("المتصفح ده مش بيدعم المايك — اكتب سؤالك أو صوّره."); return; }
+    if (listening && rec) { try { rec.stop(); } catch (e) {} return; }
+    if (!navigator.onLine) { status("المايك محتاج نت. اكتب سؤالك."); return; }
+    try { rec = new SR(); } catch (e) { status("مش قادر أشغّل المايك."); return; }
+    rec.lang = "ar-EG";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    var ta = $("promptInput");
+    var finalText = "";
+    rec.onstart = function () {
+      listening = true;
+      var b = $("aiMicBtn"); if (b) b.className = "rec";
+      status("بسمعك… اتكلم");
+    };
+    rec.onresult = function (ev) {
+      var interim = "";
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var r = ev.results[i];
+        if (r.isFinal) finalText += r[0].transcript;
+        else interim += r[0].transcript;
+      }
+      ta.value = (finalText + " " + interim).replace(/\s+/g, " ").trim();
+    };
+    rec.onerror = function (ev) {
+      var e = ev && ev.error;
+      if (e === "not-allowed" || e === "service-not-allowed") status("لازم تسمح للمايك من إعدادات كروم.");
+      else if (e === "network") status("المايك محتاج نت أقوى. جرّب تاني.");
+      else if (e === "no-speech") status("مسعتش حاجة، جرّب تاني.");
+      else status("حصلت مشكلة في المايك.");
+    };
+    rec.onend = function () {
+      listening = false;
+      var b = $("aiMicBtn"); if (b) b.className = "";
+      var t = (ta.value || "").trim();
+      if (t.length > 2) { status(""); try { sendMessage(); } catch (e) {} }
+      else status("اكتب أو اتكلم تاني.");
+    };
+    try { rec.start(); } catch (e) { status("المايك مش شغال دلوقتي."); }
+  }
+
+  // ---------- الصوت: الرد يتقرا ----------
+  function pickVoice() {
+    try {
+      if (!window.speechSynthesis) return null;
+      var vs = speechSynthesis.getVoices() || [];
+      var ar = [];
+      for (var i = 0; i < vs.length; i++) if (/^ar/i.test(vs[i].lang || "")) ar.push(vs[i]);
+      if (!ar.length) return null;
+      var eg = [];
+      for (var j = 0; j < ar.length; j++) if (/ar[-_]EG/i.test(ar[j].lang || "")) eg.push(ar[j]);
+      var pool = eg.length ? eg : ar;
+      for (var k = 0; k < pool.length; k++) if (/female|هدى|هالة|سلمى|زينب|google/i.test(pool[k].name || "")) return pool[k];
+      return pool[0];
+    } catch (e) { return null; }
+  }
+
+  function cleanForSpeech(t) {
+    return String(t || "")
+      .replace(/https?:\/\/\S+/g, " ")
+      .replace(/[^\u0600-\u06FF\u0750-\u077Fa-zA-Z0-9\s.,!?:;\-+()\[\]/%\u061F]/g, " ")
+      .replace(/[#*_`>~|]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function speak(text) {
+    var t = cleanForSpeech(text).slice(0, 1400);
+    if (!t) return;
+    stopSpeak();
+    var v = pickVoice();
+    if (v) {
+      try {
+        var u = new SpeechSynthesisUtterance(t);
+        u.voice = v;
+        u.lang = v.lang || "ar-EG";
+        u.rate = 0.98;
+        u.pitch = 1.05;
+        speechSynthesis.speak(u);
+        return;
+      } catch (e) {}
+    }
+    speakRemote(t);
+  }
+
+  function chunksOf(t, n) {
+    var out = [], s = t;
+    while (s.length > n) {
+      var cut = s.lastIndexOf(" ", n);
+      if (cut < 60) cut = n;
+      out.push(s.slice(0, cut));
+      s = s.slice(cut).trim();
+    }
+    if (s) out.push(s);
+    return out;
+  }
+
+  function speakRemote(t) {
+    if (!navigator.onLine) { status("الصوت محتاج نت أو صوت عربي متحمّل على الجهاز."); return; }
+    var parts = chunksOf(t, 190);
+    var i = 0;
+    function next() {
+      if (i >= parts.length) return;
+      var u = WORKER + "/v1/tts?tl=ar&q=" + encodeURIComponent(parts[i++]);
+      try {
+        if (!audioEl) audioEl = new Audio();
+        audioEl.src = u;
+        audioEl.onended = next;
+        audioEl.onerror = function () { status("الصوت مش راضي يشتغل."); };
+        var p = audioEl.play();
+        if (p && p.catch) p.catch(function () { status("اضغط 🔊 تاني عشان الصوت يشتغل."); });
+      } catch (e) { status("الصوت مش متاح."); }
+    }
+    next();
+  }
+
+  function stopSpeak() {
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    try { if (audioEl) { audioEl.pause(); audioEl.src = ""; } } catch (e) {}
+  }
+
+  // ---------- صورة السؤال ----------
+  function pickImage(camera) {
+    if (camera) fileInput.setAttribute("capture", "environment");
+    else fileInput.removeAttribute("capture");
+    fileInput.value = "";
+    fileInput.click();
+  }
+
+  function shrink(file, maxSide, q, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.width, h = img.height;
+          var s = Math.min(1, maxSide / Math.max(w, h));
+          var c = document.createElement("canvas");
+          c.width = Math.round(w * s);
+          c.height = Math.round(h * s);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          cb(c.toDataURL("image/jpeg", q));
+        } catch (e) { cb(fr.result); }
+      };
+      img.onerror = function () { cb(fr.result); };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+
+  fileInput.onchange = function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    status("بجهّز الصورة…");
+    shrink(f, 1400, 0.72, function (full) {
+      shrink(f, 340, 0.5, function (thumb) {
+        status("");
+        sendImage(full, thumb);
+      });
+    });
+  };
+
+  function postJSON(path, body, ms) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctrl) { try { ctrl.abort(); } catch (e) {} } }, ms || 60000);
+    return fetch(WORKER + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      clearTimeout(t);
+      return r.json();
+    }, function (e) { clearTimeout(t); throw e; });
+  }
+
+  function sendImage(full, thumb) {
+    if (!navigator.onLine) { status("قراءة الصورة محتاجة نت — جرّب لما النت يرجع."); return; }
+    var chat = getActiveChat();
+    chat.messages.push({ role: "user", text: "", img: thumb });
+    if (chat.messages.length === 1) chat.title = "سؤال من صورة";
+    saveChats();
+    renderChat();
+    status("بقرا الصورة…");
+    showTyping();
+    postJSON("/v1/vision", { image: full }, 90000).then(function (d) {
+      hideTyping();
+      status("");
+      if (d && d.ok && (d.answer || d.reply)) {
+        var out = d.answer || d.reply;
+        if (d.sources && d.sources.length) {
+          var labels = [];
+          for (var i = 0; i < d.sources.length; i++) {
+            var s = d.sources[i];
+            if (s && s.source && labels.indexOf(s.source) < 0) labels.push(s.source);
+          }
+          if (labels.length) out += "\n\n📚 المصدر: " + labels.slice(0, 2).join(" · ");
+        }
+        typeMessage(out, chat);
+      } else {
+        var m = (d && (d.message || d.error)) || "مش قادرت أقرا الصورة.";
+        typeMessage("⚠️ " + m, chat);
+      }
+    }, function () {
+      hideTyping();
+      status("");
+      typeMessage("⚠️ النت قطع وأنا بقرا الصورة. جرّب تاني.", chat);
+    });
+  }
+
+  // ---------- ربط الزراير ----------
+  var mb = $("aiMicBtn"); if (mb) mb.onclick = mic;
+  var cb = $("aiCamBtn"); if (cb) cb.onclick = function () { pickImage(true); };
+  var gb = $("aiGalBtn"); if (gb) gb.onclick = function () { pickImage(false); };
+  var sb = $("aiSpkBtn");
+  if (sb) sb.onclick = function () {
+    speakOn = !speakOn;
+    localStorage.setItem(SPEAK_KEY, speakOn ? "1" : "0");
+    toggleSpkBtn();
+    if (!speakOn) stopSpeak();
+    status(speakOn ? "صوت الرد شغال" : "صوت الرد مقفول");
+    setTimeout(function () { status(""); }, 1800);
+  };
+
+  // ---------- خطافات على دوال التطبيق ----------
+  var _renderChat = window.renderChat;
+  if (typeof _renderChat === "function") {
+    window.renderChat = function () {
+      var r = _renderChat.apply(null, arguments);
+      decorate();
+      return r;
+    };
+  }
+
+  var _typeMessage = window.typeMessage;
+  if (typeof _typeMessage === "function") {
+    window.typeMessage = function (text, chat) {
+      var p = _typeMessage.apply(null, arguments);
+      if (speakOn) { try { speak(text); } catch (e) {} }
+      return p;
+    };
+  }
+
+  function currentChat() {
+    for (var i = 0; i < chats.length; i++) if (chats[i].id === activeChatId) return chats[i];
+    return null;
+  }
+
+  function decorate() {
+    try {
+      var chat = currentChat();
+      if (!chat) return;
+      var ub = document.querySelectorAll("#chatInner .msg.user .bubble");
+      var k = 0;
+      for (var i = 0; i < chat.messages.length; i++) {
+        var m = chat.messages[i];
+        if (m.role !== "user") continue;
+        var b = ub[k++];
+        if (!b) break;
+        if (m.img) {
+          b.innerHTML = '<img class="shot" src="' + m.img + '" alt="صورة السؤال">' +
+            (m.text ? "<div>" + escapeHtml(m.text) + "</div>" : "");
+        }
+      }
+      var ai = document.querySelectorAll("#chatInner .msg.ai .content");
+      var j = 0;
+      for (var i2 = 0; i2 < chat.messages.length; i2++) {
+        var m2 = chat.messages[i2];
+        if (m2.role !== "ai") continue;
+        var c = ai[j++];
+        if (!c) break;
+        if (c.querySelector(".spk-btn")) continue;
+        var btn = document.createElement("button");
+        btn.className = "spk-btn";
+        btn.type = "button";
+        btn.textContent = "🔊";
+        btn.title = "اقرا الرد بصوت";
+        (function (txt) {
+          btn.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); speak(txt); };
+        })(m2.text);
+        c.appendChild(btn);
+      }
+    } catch (e) {}
+  }
+
+  // ---------- الـAPI في الإعدادات ----------
+  (function addApiBox() {
+    var modal = document.querySelector("#settingsModal .modal");
+    if (!modal) return;
+    var box = document.createElement("div");
+    box.innerHTML =
+      '<label style="margin-top:16px;display:block">نقطة الـAPI — أي صفحة أو تطبيق بتاعك يناديها</label>' +
+      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
+      '<input id="apiUrlBox" readonly value="' + WORKER + '/v1/ask" style="direction:ltr;font-size:12px">' +
+      '<button class="icon-btn" type="button" id="apiCopyBtn">نسخ</button>' +
+      '<button class="icon-btn" type="button" id="apiDocsBtn">الدليل والشرح</button>' +
+      '</div>' +
+      '<div style="font-size:12px;color:var(--muted);margin-top:6px;direction:ltr;text-align:left">POST ' + WORKER + '/v1/ask {"q":"سؤالك"} → {"answer":"…","sources":[…]}</div>';
+    var actions = modal.querySelector(".modal-actions");
+    if (actions) modal.insertBefore(box, actions); else modal.appendChild(box);
+    var cp = box.querySelector("#apiCopyBtn");
+    if (cp) cp.onclick = function () {
+      var v = WORKER + "/v1/ask";
+      if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { status("اتنسخ"); }, function () {});
+      var el = box.querySelector("#apiUrlBox"); if (el) { el.select(); }
+    };
+    var db = box.querySelector("#apiDocsBtn");
+    if (db) db.onclick = function () { window.open(WORKER + "/v1/docs", "_blank"); };
+  })();
+
+  // أول رسم للصفحة
+  setTimeout(function () { try { decorate(); } catch (e) {} }, 300);
+})();
+</script>
+
 </body>
 </html>

@@ -3573,7 +3573,7 @@ renderChat();
     wrap.insertBefore(bar, wrap.firstChild);
     var note = document.createElement("div");
     note.className = "ai-note";
-    note.textContent = "صور الأسئلة النصية أسرع وأدق • صور المسائل الرياضية بتاخد وقت أطول وممكن تحتاج تراجع الحل • الحد ١٢ صورة في اليوم.";
+    note.textContent = "قراءة الصورة بتاخد من ١٥ لـ ٤٥ ثانية • صور المسائل الرياضية أبطأ، فالأفضل تراجع الحل • الحد ١٢ صورة في اليوم.";
     wrap.insertBefore(note, bar.nextSibling);
   }
 
@@ -3782,7 +3782,7 @@ renderChat();
     if (chat.messages.length === 1) chat.title = "سؤال من صورة";
     saveChats();
     renderChat();
-    status("بقرا الصورة… حوالي ١٠–٢٠ ثانية");
+    status("بقرا الصورة… يتيمه من ١٥ لـ ٤٥ ثانية");
     showTyping();
     postJSON("/v1/vision", { image: full }, 150000).then(function (d) {
       hideTyping();
